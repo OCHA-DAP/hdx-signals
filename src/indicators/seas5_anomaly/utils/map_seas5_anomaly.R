@@ -144,7 +144,7 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date, direction) {
     class_levels
   )
 
-  gg$ggplot() +
+  p <- gg$ggplot() +
     gg$geom_sf(
       data = sf_list$sf_adm0
     ) +
@@ -192,7 +192,16 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date, direction) {
       legend.key = gg$element_rect(color = hdx_signals_palette$hairline, fill = NA),
       # the class labels are words rather than the short numeric values the
       # shared map theme is sized for, so step the legend text down a little
-      legend.title = gg$element_text(size = 14),
+      legend.title = gg$element_text(size = 14, hjust = 0),
       legend.text = gg$element_text(size = 11)
     )
+
+  # wide countries get a horizontal legend under the map; its five classes in
+  # one row are wider than the canvas and get cropped, so stack them in rows
+  # with the title on top
+  if (identical(p$theme$legend.direction, "horizontal")) {
+    legend_rows <- gg$guide_legend(nrow = 2, byrow = TRUE, title.position = "top")
+    p <- p + gg$guides(fill = legend_rows, pattern = legend_rows)
+  }
+  p
 }

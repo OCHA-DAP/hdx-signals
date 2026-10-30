@@ -9,7 +9,7 @@ box::use(
 # in-season trimesters that blend observations into the forecast; they are
 # excluded so alerts stay anticipatory and avoid the inflated in-season skill.
 #' @export
-seas5_frac_units <- 0.6
+seas5_frac_units <- 0.5
 
 #' @export
 seas5_rp_years <- 5
@@ -95,7 +95,7 @@ signal_shares <- function(df_wrangled) {
 #' Firing SEAS5 anomaly signals, one per country, issuance and direction
 #'
 #' Evaluates the dry and wet signals separately for every country, issuance and
-#' forecast trimester with `signal_shares()`. A signal fires when at least 60% of
+#' forecast trimester with `signal_shares()`. A signal fires when at least 50% of
 #' the country's in-season admin 1 units qualify. When several trimesters fire in
 #' the same direction, only the first is kept, meaning the shortest lead, then
 #' the largest qualifying share.

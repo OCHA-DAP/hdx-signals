@@ -4,7 +4,6 @@ box::use(
   gg = ggplot2,
   ggpattern,
   scales,
-  stats,
   tidyr
 )
 
@@ -81,14 +80,14 @@ plot <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
 
 #' Summarise the issuance to one row per trimester
 #'
-#' Averages `forecast_mm` and `hist_mean_mm` and takes the median dry and wet
+#' Averages `forecast_mm`, `hist_mean_mm` and the dry and wet
 #' return periods across the admin 1 units in their rainy season for each
 #' trimester, the same units the signal assesses, for the latest issuance up to
 #' the alert date and fully forecast trimesters only. A trimester is off season
 #' when no unit is in its rainy season; it is then summarised over all units so
 #' it can still be drawn, and the signal does not assess it. The return period
 #' shown for a trimester is in the direction of the country signal when the
-#' trimester alerts (60% or more of in-season units qualifying, see
+#' trimester alerts (50% or more of in-season units qualifying, see
 #' `alert_seas5_anomaly$alert()`), otherwise in the direction of the mean
 #' forecast relative to the historical average.
 #'
@@ -119,8 +118,8 @@ summarise_trimesters <- function(df_wrangled) {
     dplyr$summarise(
       forecast_mm = mean(forecast_mm, na.rm = TRUE),
       hist_mean_mm = mean(hist_mean_mm, na.rm = TRUE),
-      dry_rp = stats$median(dry_rp, na.rm = TRUE),
-      wet_rp = stats$median(wet_rp, na.rm = TRUE),
+      dry_rp = mean(dry_rp, na.rm = TRUE),
+      wet_rp = mean(wet_rp, na.rm = TRUE),
       in_season = dplyr$first(in_season),
       .groups = "drop"
     ) |>
@@ -142,7 +141,7 @@ summarise_trimesters <- function(df_wrangled) {
 #' average rainfall next to the forecast rainfall, both as means of the admin 1
 #' trimester totals in mm over the areas in season. Forecast bars are coloured
 #' on a continuous dry-to-wet gradient of the return period of their anomaly,
-#' grey below the signal threshold, labelled with the median return period and
+#' grey below the signal threshold, labelled with the average return period and
 #' outlined in red when the trimester alerts. Off-season trimesters are striped.
 #' See `summarise_trimesters()` for the aggregation.
 #'

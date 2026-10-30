@@ -154,7 +154,7 @@ alert_info <- function(alert, df_wrangled) {
     ),
     paste(
       "Outlook by trimester (mean over the admin 1 areas in season, or all areas",
-      "when none is; forecast vs historical average rainfall; median return",
+      "when none is; forecast vs historical average rainfall; average return",
       "period of the anomaly):"
     ),
     paste(trimester_lines, collapse = "\n"),
