@@ -16,13 +16,34 @@ An admin 1 area qualifies for a signal when all of the following hold:
 
 - **Unusual forecast.** The forecast is at least a 1-in-5-year occurrence or rarer, compared with the forecasts the model produced for the same area over 1981-2016. This is the return period of the forecast, calculated with Weibull plotting positions. It describes how unusual the forecast is, not the size of the rainfall deficit or surplus.
 - **Skill.** The model has at least moderate skill in that area: the detrended correlation between past forecasts and ERA5 observations is 0.3 or higher. Forecasts are bias-corrected by calendar month before comparison.
-- **Rainy season.** The trimester is in the area's rainy season, meaning it receives at least 25% of the area's annual rainfall.
+- **Rainy season.** The trimester is in the area's rainy season, meaning it receives at least 25% of the area's annual rainfall. See [How the rainy season is defined](#how-the-rainy-season-is-defined).
 
 A signal is sent for a country when at least 50% of its admin 1 areas that are in their rainy season qualify. Only trimesters that are fully forecast are assessed, so signals look ahead rather than describe a season already underway.
 
 Dry and wet signals are two directions of the same indicator and are evaluated independently. A country receives at most one dry and one wet signal per issuance. If a country meets the threshold for several trimesters in the same direction, only one signal is sent: the shortest lead time, then the largest share of qualifying areas. A country is unlikely to meet the threshold in both directions in the same issuance, but if it does, both signals are sent.
 
 When fewer than three admin 1 areas in a country are in season, a signal can still be sent but is marked as resting on very few areas.
+
+## How the rainy season is defined
+
+The rainy season is a seasonal calendar built for each admin 1 area from the ERA5 rainfall record. It is computed upstream, in the `ds-seas5-skill` pipeline, and delivered to HDX Signals as a flag on every area and trimester (`in_season_flat`). HDX Signals does not recompute it.
+
+1. **Monthly climatology.** For each admin 1 area, the mean daily rainfall (mm/day) is calculated for each of the 12 calendar months, averaging every ERA5 month of that calendar month over the whole record from 1981 to the present. This gives one typical value per calendar month, not a calendar for a specific year.
+2. **Trimester share of annual rainfall.** For each of the 12 overlapping trimesters (JFM, FMA, MAM, AMJ, MJJ, JJA, JAS, ASO, SON, OND, NDJ, DJF), the share of the year's rainfall is:
+
+   `share = 3 x (mean of the three monthly values) / (sum of the 12 monthly values)`
+
+   A trimester that carries exactly its even 3/12 of the year has a share of 0.25.
+3. **In season.** A trimester is in season for an area when its share is at least 0.25, meaning its mean monthly rainfall is at least the annual monthly average ("above a flat climatology"). Areas with fewer than 12 months of climatology cannot be classified and never qualify.
+
+How this plays out in practice:
+
+- The calendar is fixed per area and does not change from one issuance to the next or with the forecast. It is only revised if the climatology is recalculated.
+- Because trimesters overlap, several consecutive trimesters can be in season, and an area with two rainy seasons can have two separate in-season periods.
+- The country-level view is the set of its admin 1 areas in season. Areas out of season for a trimester are left out of the share used for the 50% rule, so the dry half of a country does not dilute its rainy half. A trimester is off season for the whole country when none of its areas is in season. Those trimesters are striped on the chart and not assessed.
+- Example: in the October 2026 issuance for Chile, Magallanes has a share of 0.275 for OND and is in season, while the other regions have shares between 0.11 and 0.25 and are not. Only Magallanes counts towards the OND share.
+- The stricter 0.25 rule is used here. The ds-seas5-skill app and site use a more permissive 0.15 rule for what they show as "rainy", which is not used for signals.
+- Areas with nearly uniform rainfall through the year have trimester shares close to 0.25, so for them a small change in the climatology can change which trimesters count as in season.
 
 ## Interpreting signals
 
