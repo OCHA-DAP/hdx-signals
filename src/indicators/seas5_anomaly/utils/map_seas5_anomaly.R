@@ -19,16 +19,22 @@ box::use(
   src/utils/iso3_shift_longitude
 )
 
-# Return period classes for alerting units come from `palette_seas5_anomaly`,
-# light to dark within each direction. In-season units that do not qualify
-# (return period below the threshold or low hindcast skill) and off-season
-# units get their own neutral classes so every unit on the map is accounted for
-# in the legend. Off-season units are striped.
-# wrapped so the legend stays narrow enough for the small map canvases
-not_alerting_label <- paste0("RP under ", alert_seas5_anomaly$seas5_rp_years, "\nor low skill")
-off_season_label <- "Off season"
-class_levels <- c(palette_seas5_anomaly$rp_labels, not_alerting_label, off_season_label)
-class_patterns <- stats$setNames(c(rep("none", 4), "stripe"), class_levels)
+# Classes come from `palette_seas5_anomaly`, ordered from the lowest return
+# period: units below the threshold, the three return period classes of the
+# alerting units (light to dark within each direction), then the in-season units
+# held back by low skill and the off-season units, so every unit on the map is
+# accounted for in the legend. Off-season units are striped.
+class_levels <- palette_seas5_anomaly$class_levels
+class_patterns <- stats$setNames(
+  ifelse(class_levels == palette_seas5_anomaly$off_season_label, "stripe", "none"),
+  class_levels
+)
+
+# stripe spacing and density, with the spacing in inches so the stripes look the
+# same on every unit; the ggpattern default is relative to each unit's bounding
+# box and collapses into solid grey on the small units of wide or crowded maps
+stripe_spacing <- 0.06
+stripe_density <- 0.35
 
 #' Map SEAS5 anomaly
 #'
@@ -55,9 +61,7 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
     df_alerts = df_map,
     df_wrangled = df_wrangled,
     df_raw = df_raw,
-    image_fn = \(df_wrangled, df_raw, title, date) {
-      seas5_anomaly_map(df_wrangled, df_raw, title, date, unique(df_alerts$direction))
-    },
+    image_fn = seas5_anomaly_map,
     image_use = "map",
     width = 6,
     height = 4,
@@ -67,8 +71,10 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
 
 #' Map SEAS5 anomaly data for a single country
 #'
-#' Recomputes the firing signal for the latest issuance up to the alert date
-#' with `alert_seas5_anomaly$signal_shares()`, then shades every admin 1 unit
+#' Recomputes the alert of the latest issuance up to the alert date with
+#' `alert_seas5_anomaly$monthly_signals()`: when several trimesters meet the
+#' signal threshold, only the first, the one of the alert, is mapped. Shades
+#' every admin 1 unit
 #' that qualifies for that trimester and direction by its return period class,
 #' using the direction's colour scale from `palette_seas5_anomaly`. Units
 #' outside their rainy season for that trimester are greyed out and striped;
@@ -81,16 +87,12 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
 #' @param df_raw Raw data frame, not used.
 #' @param title Plot title.
 #' @param date Date of the alert.
-#' @param direction Direction of the alert, `"dry"` or `"wet"`.
 #'
 #' @returns Admin 1 choropleth ggplot object, or `NULL`
-seas5_anomaly_map <- function(df_wrangled, df_raw, title, date, direction) {
+seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
   iso3 <- unique(df_wrangled$iso3)
   df_issuance <- dplyr$filter(df_wrangled, date == max(date))
-  signal <- df_issuance |>
-    alert_seas5_anomaly$firing_signals() |>
-    dplyr$filter(direction == !!direction) |>
-    dplyr$slice_head(n = 1)
+  signal <- alert_seas5_anomaly$monthly_signals(df_issuance)
 
   sf_adm1 <- tryCatch(
     download_shapefile$download_shapefile(
@@ -110,13 +112,7 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date, direction) {
     dplyr$filter(trimester == signal$trimester) |>
     dplyr$mutate(
       rp = if (signal$direction == "dry") dry_rp else wet_rp,
-      rp_class = dplyr$case_when(
-        !(in_season_flat %in% TRUE) ~ off_season_label,
-        alert_seas5_anomaly$unit_qualifies(rp, pearson_r, in_season_flat) ~
-          as.character(palette_seas5_anomaly$rp_class(rp)),
-        .default = not_alerting_label
-      ),
-      rp_class = factor(rp_class, levels = class_levels)
+      rp_class = palette_seas5_anomaly$unit_class(rp, pearson_r, in_season_flat)
     )
 
   sf_units <- sf_adm1 |>
@@ -129,7 +125,7 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date, direction) {
   # the data source name is long, so the boundary source goes on its own line
   # to keep the caption inside the narrow map canvases
   map_caption <- caption$caption(
-    indicator_id = paste("seas5_anomaly", direction, sep = "_"),
+    indicator_id = "seas5_anomaly",
     iso3 = iso3,
     map = TRUE
   ) |>
@@ -137,9 +133,10 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date, direction) {
 
   class_fills <- stats$setNames(
     c(
-      palette_seas5_anomaly$direction_palettes[[signal$direction]],
       palette_seas5_anomaly$below_threshold_fill,
-      hdx_signals_palette$map_boundary
+      palette_seas5_anomaly$direction_palettes[[signal$direction]],
+      palette_seas5_anomaly$low_skill_fill,
+      palette_seas5_anomaly$off_season_fill
     ),
     class_levels
   )
@@ -156,8 +153,9 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date, direction) {
       pattern_fill = hdx_signals_palette$neutral_grey_dark,
       pattern_colour = hdx_signals_palette$neutral_grey_dark,
       pattern_angle = 45,
-      pattern_density = 0.3,
-      pattern_spacing = 0.02,
+      pattern_density = stripe_density,
+      pattern_spacing = stripe_spacing,
+      pattern_units = "in",
       pattern_key_scale_factor = 0.5,
       # draw a swatch for every class, including those absent from this
       # country, so the legend reads the same across campaigns
@@ -178,8 +176,10 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date, direction) {
     gg$labs(
       x = "",
       y = "",
-      fill = "Return period",
-      pattern = "Return period",
+      fill = "Return period
+(RP, years)",
+      pattern = "Return period
+(RP, years)",
       title = title,
       caption = map_caption
     ) +

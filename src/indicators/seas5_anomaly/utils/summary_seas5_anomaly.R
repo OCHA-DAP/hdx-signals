@@ -74,7 +74,7 @@ summary <- function(df_alerts, df_wrangled, df_raw) {
     dplyr$transmute(
       location_iso3 = iso3,
       date_generated = date,
-      indicator_id = paste(seas5_anomaly, direction, sep = "_"),
+      indicator_id,
       info,
       manual_info = NA_character_,
       use_manual_info = FALSE,
@@ -87,15 +87,16 @@ summary <- function(df_alerts, df_wrangled, df_raw) {
   dplyr$select(df_summary, summary_long, summary_short, summary_source)
 }
 
-#' Caveat for signals resting on few in-season areas
+#' Caveat for signals resting on few assessed areas
 #'
-#' @param n_units Number of admin 1 areas in season
+#' @param n_units Number of admin 1 areas in season with acceptable skill
 #'
 #' @returns Character vector
 few_units_caveat <- function(n_units) {
   glue$glue(
     "Note: only {n_units} of the country's admin 1 areas ",
-    "{ifelse(n_units == 1, 'is', 'are')} in season for this trimester, so the ",
+    "{ifelse(n_units == 1, 'is', 'are')} in season with acceptable forecast ",
+    "skill for this trimester, so the ",
     "signal rests on very few areas."
   )
 }
@@ -119,7 +120,8 @@ alert_info <- function(alert, df_wrangled) {
     dplyr$mutate(
       status = dplyr$case_when(
         alerting ~ "in season, alerting",
-        in_season ~ "in season, not alerting",
+        assessed ~ "in season, not alerting",
+        in_season ~ "in season, low forecast skill, not assessed",
         .default = "off season, not assessed"
       ),
       line = glue$glue(
@@ -146,16 +148,17 @@ alert_info <- function(alert, df_wrangled) {
     ),
     glue$glue(
       "Signal: {alert$n_qualifying} of the {alert$n_units} admin 1 areas in ",
-      "season ({share}) forecast an unusually {alert$direction} ",
-      "{alert$trimester} {alert$season_year} rainy season, a 1-in-{rp_years}-year ",
-      "occurrence or rarer with at least moderate forecast skill.",
+      "season with at least moderate forecast skill ({share}) forecast an ",
+      "unusually {alert$direction} {alert$trimester} {alert$season_year} rainy ",
+      "season, a 1-in-{rp_years}-year occurrence or rarer.",
       share = scales$label_percent(accuracy = 1)(alert$value),
       rp_years = alert_seas5_anomaly$seas5_rp_years
     ),
     paste(
-      "Outlook by trimester (mean over the admin 1 areas in season, or all areas",
-      "when none is; forecast vs historical average rainfall; average return",
-      "period of the anomaly):"
+      "Outlook by trimester (mean over the admin 1 areas in season with",
+      "acceptable forecast skill, or over the in-season or all areas when none",
+      "is; forecast vs historical average rainfall; average return period of",
+      "the anomaly):"
     ),
     paste(trimester_lines, collapse = "\n"),
     glue$glue(

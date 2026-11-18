@@ -1,6 +1,6 @@
 # one in-season admin 1 unit per row, all qualifying (rp and skill above cut-offs)
 make_unit <- function(iso3, date, trimester, season_year, lead, dry_rp = 10,
-                      wet_rp = 1) {
+                      wet_rp = 1, pearson_r = 0.5) {
   data.frame(
     iso3 = iso3,
     date = as.Date(date),
@@ -9,33 +9,20 @@ make_unit <- function(iso3, date, trimester, season_year, lead, dry_rp = 10,
     lead = lead,
     dry_rp = dry_rp,
     wet_rp = wet_rp,
-    pearson_r = 0.5,
+    pearson_r = pearson_r,
     in_season_flat = TRUE
   )
 }
 
-test_that("a country alerts once per issuance and direction, on the shortest lead", {
+test_that("a country alerts once per issuance, on the shortest lead", {
   df <- rbind(
     make_unit("ETH", "2026-07-01", "JAS", 2026, 0),
     make_unit("ETH", "2026-07-01", "ASO", 2026, 1),
     make_unit("ETH", "2026-07-01", "SON", 2026, 2)
   )
-  alerts <- alert(df, "dry")
+  alerts <- alert(df)
   expect_equal(nrow(alerts), 1)
   expect_equal(alerts$trimester, "JAS")
-})
-
-test_that("dry and wet signals are separate indicators", {
-  df <- rbind(
-    make_unit("ETH", "2026-07-01", "JAS", 2026, 0, dry_rp = 10, wet_rp = 1),
-    make_unit("ETH", "2026-07-01", "ASO", 2026, 1, dry_rp = 1, wet_rp = 10)
-  )
-  alerts_dry <- alert(df, "dry")
-  alerts_wet <- alert(df, "wet")
-  expect_equal(alerts_dry$trimester, "JAS")
-  expect_equal(alerts_dry$indicator_id, "seas5_anomaly_dry")
-  expect_equal(alerts_wet$trimester, "ASO")
-  expect_equal(alerts_wet$indicator_id, "seas5_anomaly_wet")
 })
 
 test_that("countries and issuances are screened independently", {
@@ -44,6 +31,53 @@ test_that("countries and issuances are screened independently", {
     make_unit("ETH", "2026-07-01", "JAS", 2026, 0),
     make_unit("SOM", "2026-07-01", "JAS", 2026, 0)
   )
-  expect_equal(nrow(alert(df, "dry")), 3)
-  expect_equal(nrow(alert(df, "wet")), 0)
+  alerts <- alert(df)
+  expect_equal(nrow(alerts), 3)
+  expect_equal(unique(alerts$direction), "dry")
+})
+
+test_that("low-skill units are left out of the denominator", {
+  # one skilful qualifying unit and two in-season units with low skill:
+  # 1 of 1 assessed units qualify, so the country alerts
+  df <- rbind(
+    make_unit("GAB", "2026-07-01", "SON", 2026, 2),
+    make_unit("GAB", "2026-07-01", "SON", 2026, 2, pearson_r = 0.1),
+    make_unit("GAB", "2026-07-01", "SON", 2026, 2, pearson_r = 0.1)
+  )
+  alerts <- alert(df)
+  expect_equal(nrow(alerts), 1)
+  expect_equal(alerts$n_units, 1)
+  expect_equal(alerts$value, 1)
+})
+
+test_that("a trimester with no skilful in-season unit is not assessed", {
+  df <- make_unit("GAB", "2026-07-01", "NDJ", 2026, 4, pearson_r = 0.1)
+  expect_equal(nrow(alert(df)), 0)
+})
+
+test_that("dry and wet are one signal with one alert per country and month", {
+  df <- rbind(
+    make_unit("ETH", "2026-07-01", "JAS", 2026, 0, dry_rp = 1, wet_rp = 10),
+    make_unit("ETH", "2026-07-01", "ASO", 2026, 1, dry_rp = 10, wet_rp = 1)
+  )
+  alerts <- alert(df)
+  expect_equal(nrow(alerts), 1)
+  expect_equal(alerts$indicator_id, "seas5_anomaly")
+  expect_equal(alerts$trimester, "JAS")
+  expect_equal(alerts$direction, "wet")
+})
+
+test_that("alerts of different months are not spaced out", {
+  df <- rbind(
+    make_unit("ETH", "2026-06-01", "JJA", 2026, 0),
+    make_unit("ETH", "2026-07-01", "JAS", 2026, 0, dry_rp = 1, wet_rp = 10)
+  )
+  alerts <- alert(df)
+  expect_equal(alerts$date, as.Date(c("2026-06-01", "2026-07-01")))
+  expect_equal(alerts$direction, c("dry", "wet"))
+})
+
+test_that("a tie on lead and share goes to the dry signal", {
+  df <- make_unit("ETH", "2026-07-01", "JAS", 2026, 0, dry_rp = 10, wet_rp = 10)
+  expect_equal(alert(df)$direction, "dry")
 })

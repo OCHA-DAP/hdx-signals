@@ -15,8 +15,9 @@ box::use(
 #' the title, legends and caption are accounted for. The map stays centered and
 #' the annotations line up with the edge of the canvas.
 #'
-#' Plots that do not use a longitude/latitude `coord_sf()` are returned as they
-#' are.
+#' Plots that do not use `coord_sf()` are returned as they are. Longitude and
+#' latitude maps are scaled by the cosine of their mean latitude, as `coord_sf()`
+#' draws them; projected maps use their coordinates as they are.
 #'
 #' @param p Map plot object
 #' @param width Width of the canvas (in inches)
@@ -33,9 +34,6 @@ fit_canvas <- function(p, width, height, safety = 0.98) {
   }
 
   panel_params <- gg$ggplot_build(p)$layout$panel_params[[1]]
-  if (!isTRUE(sf_is_longlat(panel_params$crs))) {
-    return(p)
-  }
 
   # measure text on the same kind of device `ggsave()` writes to, so that fonts
   # registered with showtext are found
@@ -48,7 +46,7 @@ fit_canvas <- function(p, width, height, safety = 0.98) {
   target_ratio <- (height - fixed_height) / (width - fixed_width) * safety
   x_range <- panel_params$x_range
   y_range <- panel_params$y_range
-  cos_lat <- cos(mean(y_range) * pi / 180)
+  cos_lat <- if (sf_is_longlat(panel_params$crs)) cos(mean(y_range) * pi / 180) else 1
   current_ratio <- diff(y_range) / diff(x_range) / cos_lat
 
   # widen whichever axis is too short for the room available

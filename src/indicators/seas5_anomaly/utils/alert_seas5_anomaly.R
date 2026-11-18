@@ -14,6 +14,7 @@ seas5_frac_units <- 0.5
 #' @export
 seas5_rp_years <- 5
 
+#' @export
 seas5_r_min <- 0.3
 
 #' @export
@@ -33,11 +34,42 @@ format_rp <- function(rp) {
   scales$number(rp, accuracy = 0.1, drop0trailing = TRUE)
 }
 
+#' First day of a trimester
+#'
+#' @param date Date of the issuance
+#' @param lead Months between the issuance and the start of the trimester
+#'
+#' @returns Date vector
+#'
+#' @export
+trimester_start <- function(date, lead) {
+  lt <- as.POSIXlt(date)
+  lt$mon <- lt$mon + lead
+  as.Date(lt)
+}
+
+#' Is an admin 1 unit assessed by the signal
+#'
+#' A unit is assessed when the trimester is in its rainy season and its
+#' hindcast skill is at least `seas5_r_min`. Assessed units form the
+#' denominator of the signal share; units with low skill are left out rather
+#' than counted as not qualifying. Missing values are never assessed.
+#'
+#' @param pearson_r Detrended hindcast skill
+#' @param in_season_flat Whether the trimester is in the unit's rainy season
+#'
+#' @returns Logical vector
+#'
+#' @export
+unit_assessed <- function(pearson_r, in_season_flat) {
+  (pearson_r >= seas5_r_min & in_season_flat) %in% TRUE
+}
+
 #' Does an admin 1 unit qualify for the signal
 #'
-#' A unit qualifies when its return period in the signal direction is at least
-#' `seas5_rp_years`, its hindcast skill is at least `seas5_r_min` and the
-#' trimester is in its rainy season. Missing values never qualify.
+#' A unit qualifies when it is assessed (see `unit_assessed()`) and its return
+#' period in the signal direction is at least `seas5_rp_years`. Missing values
+#' never qualify.
 #'
 #' @param rp Return period in the signal direction (`dry_rp` or `wet_rp`)
 #' @param pearson_r Detrended hindcast skill
@@ -47,17 +79,18 @@ format_rp <- function(rp) {
 #'
 #' @export
 unit_qualifies <- function(rp, pearson_r, in_season_flat) {
-  (rp >= seas5_rp_years & pearson_r >= seas5_r_min & in_season_flat) %in% TRUE
+  (rp >= seas5_rp_years & unit_assessed(pearson_r, in_season_flat)) %in% TRUE
 }
 
-#' Share of in-season admin 1 units qualifying for each candidate signal
+#' Share of assessed admin 1 units qualifying for each candidate signal
 #'
 #' Pivots `dry_rp` and `wet_rp` into a `direction` column and, for every
 #' country, issuance, trimester and direction, counts the units that satisfy
-#' `unit_qualifies()` as a share of the units in their rainy season for that
-#' trimester, so a country only partly in season can still signal. Trimesters
-#' with no unit in season are dropped. `few_units` flags signals resting on
-#' fewer than `seas5_min_units` in-season units. Only leads of at least
+#' `unit_qualifies()` as a share of the assessed units (in their rainy season
+#' with acceptable skill, see `unit_assessed()`) for that trimester, so a
+#' country only partly in season can still signal. Trimesters with no assessed
+#' unit are dropped. `few_units` flags signals resting on fewer than
+#' `seas5_min_units` assessed units. Only leads of at least
 #' `seas5_min_lead` are kept. Rows are ordered so the first row per `iso3` and
 #' `date` is the strongest signal: largest qualifying share, then shortest
 #' lead, then dry before wet.
@@ -65,8 +98,8 @@ unit_qualifies <- function(rp, pearson_r, in_season_flat) {
 #' @param df_wrangled Wrangled data frame
 #'
 #' @returns Data frame with `iso3`, `date`, `trimester`, `season_year`, `lead`,
-#'     `direction`, `n_units` (in season), `n_qualifying`, `frac_qualifying`
-#'     and `few_units`
+#'     `direction`, `n_units` (assessed), `n_qualifying`, `rp` (average return
+#'     period of the assessed units), `frac_qualifying` and `few_units`
 #'
 #' @export
 signal_shares <- function(df_wrangled) {
@@ -80,8 +113,10 @@ signal_shares <- function(df_wrangled) {
     ) |>
     dplyr$group_by(iso3, date, trimester, season_year, lead, direction) |>
     dplyr$summarise(
-      n_units = sum(in_season_flat %in% TRUE),
+      n_units = sum(unit_assessed(pearson_r, in_season_flat)),
       n_qualifying = sum(unit_qualifies(rp, pearson_r, in_season_flat)),
+      # last, as it replaces the unit return periods used above
+      rp = mean(rp[unit_assessed(pearson_r, in_season_flat)], na.rm = TRUE),
       .groups = "drop"
     ) |>
     dplyr$filter(n_units > 0) |>
@@ -96,7 +131,7 @@ signal_shares <- function(df_wrangled) {
 #'
 #' Evaluates the dry and wet signals separately for every country, issuance and
 #' forecast trimester with `signal_shares()`. A signal fires when at least 50% of
-#' the country's in-season admin 1 units qualify. When several trimesters fire in
+#' the country's assessed admin 1 units qualify. When several trimesters fire in
 #' the same direction, only the first is kept, meaning the shortest lead, then
 #' the largest qualifying share.
 #'
@@ -114,33 +149,48 @@ firing_signals <- function(df_wrangled) {
     dplyr$distinct(iso3, date, direction, .keep_all = TRUE)
 }
 
-#' Creates SEAS5 anomaly alerts dataset
+#' The single SEAS5 anomaly signal of each country and issuance
 #'
-#' Dry and wet signals are separate indicators, `seas5_anomaly_dry` and
-#' `seas5_anomaly_wet`, so a country can alert once per issuance for each. Alerts
-#' are the `firing_signals()` in the requested direction. Signals resting on
-#' fewer than `seas5_min_units` in-season units still fire but are flagged with
-#' `few_units`, which the title and the summary caveat. The chosen `direction`,
-#' `trimester`, `season_year`, `lead`, unit counts and `few_units` are carried
-#' alongside the required alert columns.
+#' Dry and wet are one signal: of the `firing_signals()` of a country and
+#' issuance, whatever their direction, only the first is kept, meaning the
+#' shortest lead, then the largest qualifying share, then dry before wet. A
+#' country has therefore at most one alert per issuance month.
 #'
 #' @param df_wrangled Wrangled data frame
-#' @param signal_direction Direction of the signals to alert on, `"dry"` or
-#'     `"wet"`
+#'
+#' @returns Data frame in the format of `signal_shares()`, at most one row per
+#'     `iso3` and `date`
+#'
+#' @export
+monthly_signals <- function(df_wrangled) {
+  df_wrangled |>
+    firing_signals() |>
+    dplyr$arrange(iso3, date, lead, dplyr$desc(frac_qualifying), direction) |>
+    dplyr$distinct(iso3, date, .keep_all = TRUE)
+}
+
+#' Creates SEAS5 anomaly alerts dataset
+#'
+#' Dry and wet are a single indicator, `seas5_anomaly`, with at most one alert
+#' per country and issuance month (see `monthly_signals()`). Signals resting on
+#' fewer than `seas5_min_units` assessed units still fire but are flagged with
+#' `few_units`, which the title and the summary caveat. The chosen `direction`,
+#' `trimester`, `season_year`, `lead`, unit counts, average return period `rp`
+#' and `few_units` are carried alongside the required alert columns.
+#'
+#' @param df_wrangled Wrangled data frame
 #'
 #' @returns Alerts dataset
 #'
 #' @export
-alert <- function(df_wrangled, signal_direction = c("dry", "wet")) {
-  signal_direction <- match.arg(signal_direction)
+alert <- function(df_wrangled) {
   df_wrangled |>
-    firing_signals() |>
-    dplyr$filter(direction == signal_direction) |>
+    monthly_signals() |>
     dplyr$transmute(
       iso3,
       indicator_name = "anomaly",
       indicator_source = "seas5",
-      indicator_id = paste("seas5_anomaly", signal_direction, sep = "_"),
+      indicator_id = "seas5_anomaly",
       date,
       alert_level_numeric = 1L,
       value = frac_qualifying,
@@ -150,14 +200,32 @@ alert <- function(df_wrangled, signal_direction = c("dry", "wet")) {
       lead,
       n_units,
       n_qualifying,
+      rp,
       few_units,
       title = paste0(
         scales$label_percent(accuracy = 1)(value),
-        " of in-season admin 1 areas forecast an unusually ", direction, " ",
+        " of in-season admin 1 areas with acceptable skill forecast an",
+        " unusually ", direction, " ",
         trimester, " ", season_year, " season (1-in-", seas5_rp_years,
         "-year event or rarer)",
-        dplyr$if_else(few_units, paste0(" - only ", n_units, " in season"), "")
+        dplyr$if_else(few_units, paste0(" - only ", n_units, " assessed"), "")
       ),
       extreme_case = FALSE
     )
+}
+
+#' Alert of a single country and issuance
+#'
+#' Lets the image functions find the alert they draw: the wrangled data passed
+#' to them is already filtered to one country and to the dates up to the alert.
+#'
+#' @param df_alerts Data frame of alerts
+#' @param iso3 ISO3 code of the country
+#' @param date Date of the alert
+#'
+#' @returns Single-row data frame
+#'
+#' @export
+alert_of <- function(df_alerts, iso3, date) {
+  dplyr$filter(df_alerts, iso3 == !!iso3, date == !!date)
 }

@@ -35,3 +35,33 @@ test_that("Runs and returns single string", {
   expect_type(email_body, "character")
   expect_length(email_body, 1)
 })
+
+test_that("Campaign image and link to all locations follow the intro", {
+  df_content <- data.frame(
+    iso3 = "AAA",
+    location = "Location",
+    summary_short = "Short",
+    summary_long = "Long"
+  )
+  local_dir(here$here())
+
+  email_body <- create_body(
+    campaign_details = data.frame(title = "TITLE"),
+    df_campaign_content = df_content,
+    campaign_image = list(url = "https://example.org/global.png", alt = "World map"),
+    all_locations_url = "https://example.org/all.html"
+  )
+
+  position <- function(text) max(gregexpr(text, email_body, fixed = TRUE)[[1]])
+  expect_gt(position("https://example.org/global.png"), position("TITLE"))
+  expect_gt(position("https://example.org/all.html"), position("https://example.org/global.png"))
+  # both come before the closing text of the email
+  expect_gt(position("Signals represent"), position("https://example.org/all.html"))
+  expect_match(email_body, 'alt="World map"', fixed = TRUE)
+
+  plain_body <- create_body(
+    campaign_details = data.frame(title = "TITLE"),
+    df_campaign_content = df_content
+  )
+  expect_no_match(plain_body, "View the signals for all locations", fixed = TRUE)
+})

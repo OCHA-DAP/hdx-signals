@@ -1,0 +1,55 @@
+name: Publish pages
+
+# Builds and deploys the GitHub Pages site with the signals of all locations for
+# indicators whose email only covers some of them. The site is rebuilt from the
+# approved signals, so it runs after every triage and can be re-run by hand.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Triage Signals"]
+    types:
+      - completed
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      HS_EMAIL: ${{ secrets.HS_EMAIL }}
+      HS_SURVEY_LINK: ${{ secrets.HS_SURVEY_LINK }}
+      DSCI_AZ_BLOB_DEV_SAS_WRITE: ${{ secrets.DSCI_AZ_BLOB_DEV_SAS_WRITE }}
+      DSCI_AZ_BLOB_PROD_SAS_WRITE: ${{ secrets.DSCI_AZ_BLOB_PROD_SAS_WRITE }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Set up environment
+        uses: ocha-dap/hdx-signals-actions@v3
+
+      - name: Build site
+        run: Rscript ./src/pages/build_pages.R
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

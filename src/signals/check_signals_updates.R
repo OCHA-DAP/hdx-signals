@@ -103,11 +103,25 @@ slack_build_alert <- function(indicator_id, df) {
     "* - ",
     nrow(df),
     " location(s) impacted - ",
-    campaigns$mc_campaign_info(df$campaign_id_email[1])$recipients$recipient_count,
+    email_recipients(df$campaign_id_email[1]),
     " recipients <",
     df$campaign_url_archive[1],
     " | See draft campaign>\n"
   )
+}
+
+#' Number of recipients of an email campaign
+#'
+#' @param campaign_id ID of the email campaign, `NA` when the signals have no
+#'     email, as when none of the locations is covered by it
+#'
+#' @returns Number of recipients, 0 without a campaign
+email_recipients <- function(campaign_id) {
+  if (is.na(campaign_id)) {
+    0
+  } else {
+    campaigns$mc_campaign_info(campaign_id)$recipients$recipient_count
+  }
 }
 
 #' Returns a DataFrame of all workflow runs on GitHub actions

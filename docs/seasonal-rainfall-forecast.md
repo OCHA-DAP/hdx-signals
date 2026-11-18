@@ -10,7 +10,7 @@ A new SEAS5 forecast is issued every month. HDX Signals checks for a new issuanc
 
 ## How signals are detected
 
-Each admin 1 area is assessed for every forecast trimester (a three-month period, such as July-August-September) of the latest issuance. Dry and wet anomalies are assessed separately.
+Each admin 1 area is assessed for every forecast trimester (a three-month period, such as July-August-September) of the latest issuance. Dry and wet anomalies are assessed separately and then combined into a single signal.
 
 An admin 1 area qualifies for a signal when all of the following hold:
 
@@ -20,9 +20,17 @@ An admin 1 area qualifies for a signal when all of the following hold:
 
 A signal is sent for a country when at least 50% of its admin 1 areas that are in their rainy season qualify. Only trimesters that are fully forecast are assessed, so signals look ahead rather than describe a season already underway.
 
-Dry and wet signals are two directions of the same indicator and are evaluated independently. A country receives at most one dry and one wet signal per issuance. If a country meets the threshold for several trimesters in the same direction, only one signal is sent: the shortest lead time, then the largest share of qualifying areas. A country is unlikely to meet the threshold in both directions in the same issuance, but if it does, both signals are sent.
+Dry and wet are two directions of the same signal. A country receives at most one signal per issuance. If a country meets the threshold for several trimesters or in both directions, only one signal is sent: the shortest lead time, then the largest share of qualifying areas, then dry before wet.
+
+A new forecast is issued every month, so a country can receive a signal in consecutive months. The 180-day gap that other indicators leave between two signals for the same country does not apply.
 
 When fewer than three admin 1 areas in a country are in season, a signal can still be sent but is marked as resting on very few areas.
+
+## How signals are shared
+
+All countries with a signal in an issuance are shown on a world map at the top of the email, coloured by the direction of the signal. The map uses the Equal Earth projection, so countries appear at their true relative size.
+
+The email lists only the countries with a Humanitarian Response Plan. The signals for all countries are published on a [dedicated page](https://ocha-dap.github.io/hdx-signals/), one page per issuance, which the email links to.
 
 ## How the rainy season is defined
 

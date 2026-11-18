@@ -65,10 +65,18 @@ test_that("fit_canvas() grows the height, not the width, of a map that is alread
   )
 })
 
-test_that("fit_canvas() returns plots without a longitude/latitude coord_sf() as is", {
+test_that("fit_canvas() returns plots without a coord_sf() as is", {
   p_cartesian <- gg$ggplot(data.frame(x = 1:2, y = 1:2), gg$aes(x, y)) + gg$geom_point()
   expect_identical(fit_canvas(p_cartesian, width = 6, height = 4), p_cartesian)
+})
 
+test_that("fit_canvas() widens projected maps in their own coordinates", {
   p_projected <- tall_map(crs = "EPSG:3857")
-  expect_identical(fit_canvas(p_projected, width = 6, height = 4), p_projected)
+  fitted <- fit_canvas(p_projected, width = 6, height = 4)
+  params_before <- gg$ggplot_build(p_projected)$layout$panel_params[[1]]
+  params_after <- gg$ggplot_build(fitted)$layout$panel_params[[1]]
+
+  expect_gt(diff(params_after$x_range), diff(params_before$x_range))
+  expect_equal(params_after$y_range, params_before$y_range)
+  expect_equal(mean(params_after$x_range), mean(params_before$x_range))
 })
