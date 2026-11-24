@@ -5,7 +5,13 @@ box::use(
   sf
 )
 
+# seconds allowed for a download
+download_timeout <- 900
+
 #' Download shapefile and read
+#'
+#' Downloads are allowed `download_timeout` seconds, or the `timeout` option if
+#' it is longer.
 #'
 #' Download shapefile to temp file, unzipping zip files if necessary. Deals with zipped
 #' files like geojson or gpkg files as well as shapefiles, when the unzipping
@@ -28,6 +34,10 @@ download_shapefile <- function(
   iso3 = NULL,
   boundary_source = NULL
 ) {
+  # boundary files can be several hundred MB, beyond R's default of 60 seconds
+  old_options <- options(timeout = max(download_timeout, getOption("timeout")))
+  on.exit(options(old_options), add = TRUE)
+
   if (stringr$str_ends(url, ".zip")) {
     utils$download.file(
       url = url,

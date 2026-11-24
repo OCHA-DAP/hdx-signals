@@ -34,8 +34,9 @@ box::use(
 #' @param use_conditions Whether to wrap the location blocks in conditional logic
 #'     so they only appear to specific subscribers. However, if wrapped in logic,
 #'     those blocks will not appear in the archived URL.
-#' @param campaign_image Image shown once for the whole campaign, under the
-#'     list of locations: a list with its `url` and `alt` text. `NULL` for none.
+#' @param campaign_image Image shown once for the whole campaign, between the
+#'     title and the list of locations: a list with its `url` and `alt` text.
+#'     `NULL` for none.
 #' @param all_locations_url URL of a page showing the signals of all locations,
 #'     linked under the list of locations when the body only covers some of
 #'     them. `NULL` for no link.
@@ -47,19 +48,25 @@ create_body <- function(
     use_conditions = FALSE,
     campaign_image = NULL,
     all_locations_url = NULL) {
+  # with a campaign image, the title gets its own block so the image sits
+  # between the title and the list of locations
+  has_image <- !is.null(campaign_image)
   paste0(
+    if (has_image) {
+      paste0(
+        text_block$add_text(header = campaign_details$title, header_level = 1),
+        image_block$add_image(src = campaign_image$url, alt = campaign_image$alt)
+      )
+    } else {
+      ""
+    },
     intro_block$add_intro(
-      title = campaign_details$title,
+      title = if (has_image) "" else campaign_details$title,
       iso3 = df_campaign_content$iso3,
       location = df_campaign_content$location,
       summary_short = df_campaign_content$summary_short,
       use_conditions = use_conditions
     ),
-    if (is.null(campaign_image)) {
-      ""
-    } else {
-      image_block$add_image(src = campaign_image$url, alt = campaign_image$alt)
-    },
     if (is.null(all_locations_url)) {
       ""
     } else {

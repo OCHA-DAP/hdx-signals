@@ -15,20 +15,31 @@ box::use(
   src/images/maps/map_theme,
   src/indicators/seas5_anomaly/utils/alert_seas5_anomaly,
   src/indicators/seas5_anomaly/utils/palette_seas5_anomaly,
+  src/indicators/seas5_anomaly/utils/plot_seas5_anomaly,
+  cs = src/utils/cloud_storage,
   src/utils/download_shapefile,
   src/utils/iso3_shift_longitude
 )
 
 # Classes come from `palette_seas5_anomaly`, ordered from the lowest return
 # period: units below the threshold, the three return period classes of the
-# alerting units (light to dark within each direction), then the in-season units
-# held back by low skill and the off-season units, so every unit on the map is
-# accounted for in the legend. Off-season units are striped.
+# alerting units (light to dark within each direction), then the off-season
+# units and the in-season units held back by low skill, so every unit on the
+# map is accounted for in the legend. Off-season units are light grey and
+# low-skill units are the same grey, hatched.
 class_levels <- palette_seas5_anomaly$class_levels
 class_patterns <- stats$setNames(
-  ifelse(class_levels == palette_seas5_anomaly$off_season_label, "stripe", "none"),
+  ifelse(class_levels == palette_seas5_anomaly$low_skill_label, "stripe", "none"),
   class_levels
 )
+
+# Legend text in points on the widest, 6 inch, canvas, as in the legend of the
+# country plot. Narrower canvases are shown at the same width in the campaign,
+# so their text is scaled down with the canvas to look the same size.
+legend_text_size <- 8
+legend_title_size <- 9
+legend_key_size <- 0.14
+max_map_width <- 6
 
 # stripe spacing and density, with the spacing in inches so the stripes look the
 # same on every unit; the ggpattern default is relative to each unit's bounding
@@ -52,8 +63,11 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
     dplyr$mutate(
       # two lines so the title fits the narrower map canvases
       title = paste0(
-        "Areas forecasting an unusually\n", direction, " ",
-        trimester, " ", season_year, " season"
+        "Admin units forecasting an unusually\n", direction, " ",
+        plot_seas5_anomaly$month_range(
+          alert_seas5_anomaly$trimester_start(date, lead)
+        ),
+        " ", season_year, " season"
       )
     )
 
@@ -77,8 +91,11 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
 #' every admin 1 unit
 #' that qualifies for that trimester and direction by its return period class,
 #' using the direction's colour scale from `palette_seas5_anomaly`. Units
-#' outside their rainy season for that trimester are greyed out and striped;
-#' in-season units that do not qualify are shown in the neutral map fill.
+#' outside their rainy season for that trimester are light grey; in-season
+#' units held back by low skill are light grey and hatched, and in-season
+#' units below the return period threshold take the neutral colour of the
+#' country plot. The legend text is sized for the canvas of the country, see
+#' `legend_text_size`.
 #' Boundaries come from the OCHA CODs on fieldmaps.io, the same source as the
 #' pcodes in the data. Returns `NULL` when the boundaries cannot be downloaded
 #' so the campaign is generated without a map.
@@ -133,13 +150,18 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
 
   class_fills <- stats$setNames(
     c(
-      palette_seas5_anomaly$below_threshold_fill,
+      palette_seas5_anomaly$neutral_fill,
       palette_seas5_anomaly$direction_palettes[[signal$direction]],
-      palette_seas5_anomaly$low_skill_fill,
-      palette_seas5_anomaly$off_season_fill
+      palette_seas5_anomaly$no_signal_fill,
+      palette_seas5_anomaly$no_signal_fill
     ),
     class_levels
   )
+
+  canvas_width <- cs$read_az_file_cached("input/iso3_map_settings.json") |>
+    dplyr$filter(iso3 == !!iso3) |>
+    dplyr$pull(width)
+  legend_scale <- min(canvas_width, max_map_width) / max_map_width
 
   p <- gg$ggplot() +
     gg$geom_sf(
@@ -150,8 +172,8 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
       mapping = gg$aes(fill = rp_class, pattern = rp_class),
       color = "white",
       linewidth = 0.1,
-      pattern_fill = hdx_signals_palette$neutral_grey_dark,
-      pattern_colour = hdx_signals_palette$neutral_grey_dark,
+      pattern_fill = palette_seas5_anomaly$low_skill_stripe,
+      pattern_colour = palette_seas5_anomaly$low_skill_stripe,
       pattern_angle = 45,
       pattern_density = stripe_density,
       pattern_spacing = stripe_spacing,
@@ -176,10 +198,8 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
     gg$labs(
       x = "",
       y = "",
-      fill = "Return period
-(RP, years)",
-      pattern = "Return period
-(RP, years)",
+      fill = palette_seas5_anomaly$legend_title,
+      pattern = palette_seas5_anomaly$legend_title,
       title = title,
       caption = map_caption
     ) +
@@ -190,17 +210,16 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
     ) +
     gg$theme(
       legend.key = gg$element_rect(color = hdx_signals_palette$hairline, fill = NA),
-      # the class labels are words rather than the short numeric values the
-      # shared map theme is sized for, so step the legend text down a little
-      legend.title = gg$element_text(size = 14, hjust = 0),
-      legend.text = gg$element_text(size = 11)
+      legend.title = gg$element_text(size = legend_title_size * legend_scale, hjust = 0),
+      legend.text = gg$element_text(size = legend_text_size * legend_scale),
+      legend.key.size = gg$unit(legend_key_size * legend_scale, "in"),
+      legend.margin = gg$margin()
     )
 
-  # wide countries get a horizontal legend under the map; its five classes in
-  # one row are wider than the canvas and get cropped, so stack them in rows
-  # with the title on top
+  # wide countries get a horizontal legend under the map: one row with the
+  # title on top, so the legend takes as little height from the map as possible
   if (identical(p$theme$legend.direction, "horizontal")) {
-    legend_rows <- gg$guide_legend(nrow = 2, byrow = TRUE, title.position = "top")
+    legend_rows <- gg$guide_legend(nrow = 1, title.position = "top")
     p <- p + gg$guides(fill = legend_rows, pattern = legend_rows)
   }
   p

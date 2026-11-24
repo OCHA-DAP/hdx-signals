@@ -204,7 +204,7 @@ alert <- function(df_wrangled) {
       few_units,
       title = paste0(
         scales$label_percent(accuracy = 1)(value),
-        " of in-season admin 1 areas with acceptable skill forecast an",
+        " of in-season admin units with acceptable skill forecast an",
         " unusually ", direction, " ",
         trimester, " ", season_year, " season (1-in-", seas5_rp_years,
         "-year event or rarer)",

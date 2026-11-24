@@ -42,22 +42,24 @@ test_that("the global map is equal area and colours the alerting countries", {
   )
   p <- global_map_seas5_anomaly$seas5_anomaly_global_map(
     df_alerts = df_alerts,
-    sf_world = make_world(c("ETH", "SOM", "KEN", "ATA")),
-    data_source = "Source"
+    sf_world = make_world(c("ETH", "SOM", "KEN", "USA", "ATA")),
+    data_source = "Source",
+    monitored = c("ETH", "SOM", "KEN")
   )
 
   expect_s3_class(p, "ggplot")
   expect_equal(p$coordinates$crs, "+proj=eqearth")
 
-  # all countries but Antarctica in the base layer
-  expect_setequal(p$layers[[1]]$data$ISO3CD, c("ETH", "SOM", "KEN"))
+  # all countries but Antarctica in the white base layer
+  expect_setequal(p$layers[[1]]$data$ISO3CD, c("ETH", "SOM", "KEN", "USA"))
+  expect_equal(p$layers[[1]]$aes_params$fill, "white")
 
-  # alerting countries on top, with the class of their latest alert: an average
-  # return period below the threshold takes the lowest class
-  df_alerting <- sf$st_drop_geometry(p$layers[[2]]$data)
+  # monitored countries in light grey on top of it
+  expect_setequal(p$layers[[2]]$data$ISO3CD, c("ETH", "SOM", "KEN"))
+
+  # alerting countries on top, with the signed return period of their latest
+  # alert: an average return period below the threshold is drawn at it
+  df_alerting <- sf$st_drop_geometry(p$layers[[3]]$data)
   expect_equal(df_alerting$ISO3CD, c("ETH", "SOM"))
-  expect_equal(
-    as.character(df_alerting$rp_class),
-    c("Dry, 5 ≤ RP < 10", "Wet, RP ≥ 20")
-  )
+  expect_equal(df_alerting$signed_rp, c(-5, 25))
 })

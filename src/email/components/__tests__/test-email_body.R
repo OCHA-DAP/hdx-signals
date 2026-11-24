@@ -36,7 +36,7 @@ test_that("Runs and returns single string", {
   expect_length(email_body, 1)
 })
 
-test_that("Campaign image and link to all locations follow the intro", {
+test_that("Campaign image sits between the title and the list of locations", {
   df_content <- data.frame(
     iso3 = "AAA",
     location = "Location",
@@ -54,7 +54,8 @@ test_that("Campaign image and link to all locations follow the intro", {
 
   position <- function(text) max(gregexpr(text, email_body, fixed = TRUE)[[1]])
   expect_gt(position("https://example.org/global.png"), position("TITLE"))
-  expect_gt(position("https://example.org/all.html"), position("https://example.org/global.png"))
+  expect_gt(position("#AAA"), position("https://example.org/global.png"))
+  expect_gt(position("https://example.org/all.html"), position("#AAA"))
   # both come before the closing text of the email
   expect_gt(position("Signals represent"), position("https://example.org/all.html"))
   expect_match(email_body, 'alt="World map"', fixed = TRUE)

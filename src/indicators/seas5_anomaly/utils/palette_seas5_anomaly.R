@@ -1,48 +1,56 @@
-box::use(dplyr)
+box::use(
+  dplyr,
+  gg = ggplot2,
+  scales
+)
 
 box::use(
   src/images/plots/hdx_signals_palette,
   src/indicators/seas5_anomaly/utils/alert_seas5_anomaly
 )
 
-#' Return period classes and colours shared by the SEAS5 anomaly plot and map
+#' Return period classes and colours shared by the SEAS5 anomaly images
 #'
 #' Return periods at or above the signal threshold fall in three classes, light
 #' to dark. Dry anomalies use the HDX warning (orange) scale and wet anomalies
 #' the HDX primary (blue) scale, at matching depths (steps 3, 5 and 7) so
 #' neither direction reads as more severe. Return periods below the threshold
-#' share the neutral `below_threshold_fill`.
+#' share the neutral `neutral_fill`. The classes are used by the country map;
+#' the country plot and the global map use the same colours as a continuous
+#' scale, see `rp_fill_scale()`.
 #'
 #' @export
 rp_breaks <- c(alert_seas5_anomaly$seas5_rp_years, 10, 20, Inf)
 
-# ≤ and ≥ are the less-than-or-equal and greater-than-or-equal signs,
-# written as escapes so the file reads the same in any locale
 #' @rdname rp_breaks
 #' @export
 rp_labels <- c(
-  paste0(rp_breaks[1], " ≤ RP < ", rp_breaks[2]),
-  paste0(rp_breaks[2], " ≤ RP < ", rp_breaks[3]),
-  paste0("RP ≥ ", rp_breaks[3])
+  paste("between", rp_breaks[1], "and", rp_breaks[2]),
+  paste("between", rp_breaks[2], "and", rp_breaks[3]),
+  paste("above", rp_breaks[3])
 )
 
 #' @rdname rp_breaks
 #' @export
-below_threshold_label <- paste0("RP < ", rp_breaks[1])
+below_threshold_label <- paste("below", rp_breaks[1])
 
 #' @rdname rp_breaks
 #' @export
-low_skill_label <- "Low skill"
+off_season_label <- "off season"
 
 #' @rdname rp_breaks
 #' @export
-off_season_label <- "Off season"
+low_skill_label <- "low skill"
 
 #' @rdname rp_breaks
 #' @export
 class_levels <- c(
-  below_threshold_label, rp_labels, low_skill_label, off_season_label
+  below_threshold_label, rp_labels, off_season_label, low_skill_label
 )
+
+#' @rdname rp_breaks
+#' @export
+legend_title <- "Return period (years)"
 
 #' @rdname rp_breaks
 #' @export
@@ -59,17 +67,94 @@ direction_palettes <- list(
   )
 )
 
+# Fill of return periods below the signal threshold, in either direction
 #' @rdname rp_breaks
 #' @export
-below_threshold_fill <- hdx_signals_palette$map_fill
+neutral_fill <- hdx_signals_palette$hairline
+
+# Light grey of what is monitored but not assessed or not alerting: off-season
+# and low-skill units on the country map, countries without a signal on the
+# global map. Low-skill units are hatched on top of it with `low_skill_stripe`,
+# the HDX dark neutral grey made lighter.
+#' @rdname rp_breaks
+#' @export
+no_signal_fill <- "#E9EBE8"
 
 #' @rdname rp_breaks
 #' @export
-low_skill_fill <- hdx_signals_palette$map_boundary
+low_skill_stripe <- "#AEB9BA"
 
-#' @rdname rp_breaks
+# The continuous scale runs over the signed return period (dry negative, wet
+# positive) and saturates at `rp_scale_limit` years. Colours are anchored where
+# the classes of the country map sit: light at the threshold, the middle colour
+# in the middle class and dark from `rp_scale_limit`. Between minus and plus the
+# threshold the scale is flat at `neutral_fill`; `neutral_edge` is the width of
+# the step from neutral to the first colour.
+rp_scale_limit <- 30
+rp_scale_middle <- 15
+neutral_edge <- 0.01
+rp_scale_anchors <- c(rp_breaks[1] - neutral_edge, rp_breaks[1], rp_scale_middle, rp_scale_limit)
+rp_scale_breaks <- c(rp_breaks[1:3], rp_scale_limit)
+
+#' Signed return period, negative for dry and positive for wet anomalies
+#'
+#' @param direction Direction of the anomaly, `"dry"` or `"wet"`
+#' @param rp Return period in years
+#'
+#' @returns Numeric vector
+#'
 #' @export
-off_season_fill <- hdx_signals_palette$map_fill
+signed_rp <- function(direction, rp) {
+  dplyr$if_else(direction == "dry", -rp, rp)
+}
+
+#' Continuous fill scale of the signed return period
+#'
+#' Diverging scale for `signed_rp()` values shared by the country plot and the
+#' global map: orange for dry and blue for wet anomalies, darker for rarer
+#' ones, and `neutral_fill` for every return period below the signal threshold
+#' in either direction. Return periods beyond 30 years take the darkest colour.
+#' Drawn as a colour bar under `legend_title`.
+#'
+#' @param bar_width Width of the colour bar in inches
+#' @param text_size Size of the legend title and labels in points
+#'
+#' @returns ggplot2 scale
+#'
+#' @export
+rp_fill_scale <- function(bar_width = 2.6, text_size = 8) {
+  gg$scale_fill_gradientn(
+    colours = c(
+      rev(direction_palettes$dry), neutral_fill, neutral_fill, direction_palettes$wet
+    ),
+    values = scales$rescale(
+      c(-rev(rp_scale_anchors[-1]), -rp_scale_anchors[1], rp_scale_anchors),
+      from = c(-rp_scale_limit, rp_scale_limit)
+    ),
+    limits = c(-rp_scale_limit, rp_scale_limit),
+    oob = scales$squish,
+    breaks = c(-rev(rp_scale_breaks), rp_scale_breaks),
+    labels = \(x) {
+      dplyr$case_when(
+        x == -rp_scale_limit ~ paste0("dry ", rp_scale_limit, "+"),
+        x == rp_scale_limit ~ paste0(rp_scale_limit, "+ wet"),
+        .default = as.character(abs(x))
+      )
+    },
+    name = legend_title,
+    guide = gg$guide_colourbar(
+      theme = gg$theme(
+        legend.key.width = gg$unit(bar_width, "in"),
+        legend.key.height = gg$unit(0.09, "in"),
+        legend.title.position = "top",
+        legend.title = gg$element_text(size = text_size),
+        legend.text = gg$element_text(size = text_size)
+      ),
+      frame.colour = hdx_signals_palette$hairline,
+      ticks = FALSE
+    )
+  )
+}
 
 #' Classify return periods
 #'
@@ -82,42 +167,7 @@ rp_class <- function(rp) {
   cut(rp, breaks = rp_breaks, labels = rp_labels, right = FALSE)
 }
 
-#' Labels of the return period classes of each direction
-#'
-#' One label per colour of `direction_palettes`, for legends showing both
-#' directions at once, e.g. `"Dry, 5 ≤ RP < 10"`.
-#'
-#' @returns Named list with the `dry` and `wet` character vectors of labels
-#'
-#' @export
-direction_labels <- list(
-  dry = paste0("Dry, ", rp_labels),
-  wet = paste0("Wet, ", rp_labels)
-)
-
-#' Class of a country alert, by direction and return period
-#'
-#' Countries are classed like the alerting admin 1 units of the map, on the
-#' average return period of their assessed units. An alerting country whose
-#' average falls below the signal threshold takes the lowest class.
-#'
-#' @param direction Direction of the alert, `"dry"` or `"wet"`
-#' @param rp Average return period of the assessed units in that direction
-#'
-#' @returns Factor with levels `direction_labels`, dry then wet
-#'
-#' @export
-direction_class <- function(direction, rp) {
-  class_index <- as.integer(rp_class(pmax(rp, rp_breaks[1])))
-  label <- ifelse(
-    direction == "dry",
-    direction_labels$dry[class_index],
-    direction_labels$wet[class_index]
-  )
-  factor(label, levels = unlist(direction_labels, use.names = FALSE))
-}
-
-#' Class of an admin 1 unit for the map legend
+#' Class of an admin unit for the map legend
 #'
 #' Units outside their rainy season are `off_season_label`. Of the in-season
 #' units, those with a return period below the signal threshold are

@@ -1,7 +1,6 @@
 box::use(
   dplyr,
-  gg = ggplot2,
-  scales
+  gg = ggplot2
 )
 
 box::use(
@@ -14,21 +13,23 @@ box::use(
 )
 
 # Trimesters are bars on a calendar axis, one row per trimester in lead order.
-# Bars are filled on a continuous gradient of the forecast as a share of the
-# historical average, saturating at `pct_limit`: the direction colours of the
-# map around the neutral grey at normal. Firing trimesters are outlined in red,
-# the one carried by the alert with a thicker line, and trimesters with no
-# assessed area are dashed and empty.
-pct_limit <- 0.5
-gradient_colors <- c(
-  rev(palette_seas5_anomaly$direction_palettes$dry),
-  hdx_signals_palette$hairline,
-  palette_seas5_anomaly$direction_palettes$wet
-)
-dark_fill_pct <- 0.3 # forecasts further from normal take white labels
+# Bars are filled by the average return period of the anomaly on the continuous
+# scale shared with the global map (`palette_seas5_anomaly$rp_fill_scale()`):
+# orange for dry, blue for wet, neutral below the signal threshold. Firing
+# trimesters are outlined in red, all with the same line; the first one, which
+# the alert reports and the map shows, carries a note. Trimesters with no
+# assessed admin unit are dashed and empty.
+# return periods from here on take white labels; the orange scale is lighter
+# than the blue one at the same return period
+dark_fill_rp <- c(dry = 18, wet = 8)
 row_height <- 0.78
-firing_linewidth <- 0.3
-chosen_linewidth <- 0.8
+alert_red <- "#E3000F"
+alert_linewidth <- 0.7
+map_note <- "trimester details shown\nin the map below"
+# leads up to this one have the note on the right of the bar, later ones on
+# the left, where there is room on the calendar axis; `note_gap` days apart
+max_lead_note_right <- 2
+note_gap <- 3
 en_dash <- "–"
 
 #' Plot SEAS5 anomaly
@@ -77,6 +78,8 @@ plot <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
 #' @param start First day of the trimester
 #'
 #' @returns Character vector
+#'
+#' @export
 month_range <- function(start) {
   paste0(format(start, "%b"), en_dash, format(alert_seas5_anomaly$trimester_start(start, 2), "%b"))
 }
@@ -154,11 +157,11 @@ summarise_trimesters <- function(df_wrangled) {
 #'
 #' Lead-time timeline of the trimesters of the issuance. Every trimester is a
 #' bar spanning its months, from the issuance at the top to the longest lead at
-#' the bottom, labelled with the average return period of its anomaly and the
-#' forecast as a change from the historical average, both over the assessed
-#' admin 1 areas. Trimesters in which the signal fires are outlined in red, and
-#' the one the alert reports is highlighted. Trimesters not assessed (off
-#' season, or no in-season area with acceptable skill) are dashed. See
+#' the bottom, coloured and labelled by the average return period of its
+#' anomaly over the assessed admin units. Trimesters in which the signal fires
+#' are outlined in red, and the first of them, the one the alert reports, has a
+#' note pointing to the map. Trimesters not assessed (off season, or no
+#' in-season admin unit with acceptable skill) are dashed. See
 #' `summarise_trimesters()` for the aggregation.
 #'
 #' @param df_wrangled Wrangled data frame for plotting (single alerted country).
@@ -175,41 +178,40 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
       end = alert_seas5_anomaly$trimester_start(date, lead + 3L),
       ymax = rev(seq_along(lead)),
       ymin = ymax - row_height,
-      pct = forecast_mm / hist_mean_mm - 1,
+      signed_rp = palette_seas5_anomaly$signed_rp(direction, rp),
       chosen = trimester == alert$trimester & season_year == alert$season_year,
-      border_width = dplyr$if_else(chosen, chosen_linewidth, firing_linewidth),
       border = dplyr$case_when(
-        alerting ~ hdx_signals_palette$danger_red,
+        alerting ~ alert_red,
         !assessed ~ hdx_signals_palette$text_muted,
         .default = NA_character_
       ),
       label = dplyr$if_else(
         assessed,
-        paste0(
-          "1-in-", round(rp), "-yr ", direction, " (",
-          scales$label_percent(
-            accuracy = 1, style_positive = "plus", style_negative = "minus"
-          )(pct),
-          ")"
-        ),
-        "no skilful area in season"
+        paste0("1-in-", round(rp), "-yr ", direction),
+        "no skilful admin unit in season"
       ),
       label_color = dplyr$case_when(
         !assessed ~ hdx_signals_palette$text_muted,
-        abs(pct) >= dark_fill_pct ~ "white",
+        rp >= dark_fill_rp[direction] ~ "white",
         .default = hdx_signals_palette$text_headline
       )
+    )
+  df_note <- df_bars |>
+    dplyr$filter(chosen) |>
+    dplyr$mutate(
+      note_right = lead <= max_lead_note_right,
+      note_x = dplyr$if_else(note_right, end + note_gap, start - note_gap),
+      note_hjust = dplyr$if_else(note_right, 0, 1)
     )
   x_end <- max(df_bars$end)
   subtitle <- paste(
     strwrap(
       paste0(
-        alert$location, " · ",
-        scales$label_percent(accuracy = 1)(alert$value),
-        " of skilful in-season areas (", alert$n_qualifying, " of ",
-        alert$n_units, ") forecast a 1-in-", alert_seas5_anomaly$seas5_rp_years,
-        "-year ", alert$direction, " season or rarer",
-        dplyr$if_else(alert$few_units, " · very few areas in season", "")
+        alert$location, " · ", alert$n_qualifying, " of ", alert$n_units,
+        " in-season admin units with acceptable skill forecast a 1-in-",
+        alert_seas5_anomaly$seas5_rp_years, "-year ", alert$direction,
+        " season or rarer",
+        dplyr$if_else(alert$few_units, " · very few admin units in season", "")
       ),
       width = 85
     ),
@@ -220,9 +222,10 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
     gg$geom_rect(
       data = dplyr$filter(df_bars, assessed),
       mapping = gg$aes(
-        xmin = start, xmax = end, ymin = ymin, ymax = ymax, fill = pct,
-        colour = border, linewidth = border_width
-      )
+        xmin = start, xmax = end, ymin = ymin, ymax = ymax, fill = signed_rp,
+        colour = border
+      ),
+      linewidth = alert_linewidth
     ) +
     gg$geom_rect(
       data = dplyr$filter(df_bars, !assessed),
@@ -256,15 +259,19 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
       size = 2.6,
       family = "Roboto"
     ) +
-    gg$scale_fill_gradientn(
-      colours = gradient_colors,
-      limits = c(-pct_limit, pct_limit),
-      oob = scales$squish,
-      breaks = c(-pct_limit, 0, pct_limit),
-      labels = c("drier", "normal", "wetter")
+    gg$geom_text(
+      data = df_note,
+      mapping = gg$aes(
+        x = note_x, y = (ymin + ymax) / 2, hjust = note_hjust
+      ),
+      label = map_note,
+      colour = alert_red,
+      size = 2.3,
+      lineheight = 0.95,
+      family = "Roboto"
     ) +
+    palette_seas5_anomaly$rp_fill_scale() +
     gg$scale_colour_identity(na.value = NA) +
-    gg$scale_linewidth_identity() +
     gg$scale_x_date(
       limits = c(date, x_end),
       breaks = seq(date, x_end, by = "month"),
@@ -281,26 +288,15 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
     gg$labs(
       x = "",
       y = "",
-      fill = "% of normal",
       title = title,
       subtitle = subtitle,
       caption = caption$caption(
         indicator_id = "seas5_anomaly",
         iso3 = unique(df_wrangled$iso3),
-        extra_caption = "Means over the skilful admin 1 areas in season."
-      )
-    ) +
-    gg$guides(
-      fill = gg$guide_colourbar(
-        theme = gg$theme(
-          legend.key.width = gg$unit(1.6, "in"),
-          legend.key.height = gg$unit(0.09, "in"),
-          legend.title.position = "left",
-          legend.title = gg$element_text(size = 8, vjust = 1),
-          legend.text = gg$element_text(size = 8)
-        ),
-        frame.colour = hdx_signals_palette$hairline,
-        ticks = FALSE
+        extra_caption = paste(
+          "Average return period over the in-season admin units with",
+          "acceptable skill."
+        )
       )
     ) +
     theme_signals$theme_signals() +

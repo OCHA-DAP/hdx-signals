@@ -31,7 +31,7 @@ box::use(
 #' @param df_campaign_content Data frame with alerts information for generating the email.
 #' @param indicator_id ID of the indicator, used for segmentation. {provider}_{type}
 #'     is the standard format, such as `idmc_displacement`.
-#' @param campaign_image Image shown once per campaign, under the list of
+#' @param campaign_image Image shown once per campaign, above the list of
 #'     locations: a list with its `url` and `alt` text. `NULL` for none.
 #' @param all_locations_url URL of a page showing the signals of all locations.
 #'     When passed, the email only covers locations with a Humanitarian
@@ -156,7 +156,7 @@ create_campaigns <- function(
 #' @param archive_url URL for the archive.
 #' @param names_paste String to paste on the end of the names, either `_archive`,
 #'     `_hc`, or `_all`.
-#' @param campaign_image Image shown once under the list of locations, see
+#' @param campaign_image Image shown once above the list of locations, see
 #'     `create_campaigns()`.
 #' @param all_locations_url URL of a page showing the signals of all locations,
 #'     linked under the list of locations. `NULL` for no link.
