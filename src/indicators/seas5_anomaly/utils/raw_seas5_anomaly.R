@@ -20,9 +20,12 @@ box::use(
 #' If `HS_FIRST_RUN` is `TRUE`, the full history file `signal_inputs_adm1.parquet`
 #' is read instead of the latest-issuance file.
 #'
+#' @param full_history Whether to read the full history instead of the latest
+#'     issuance. Defaults to `HS_FIRST_RUN`.
+#'
 #' @export
-raw <- function() {
-  file_name <- if (hs_first_run$hs_first_run()) {
+raw <- function(full_history = hs_first_run$hs_first_run()) {
+  file_name <- if (full_history) {
     "signal_inputs_adm1.parquet"
   } else {
     "signal_inputs_adm1_latest.parquet"

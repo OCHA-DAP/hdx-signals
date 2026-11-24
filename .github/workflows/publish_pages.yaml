@@ -1,7 +1,8 @@
 name: Publish pages
 
 # Builds and deploys the GitHub Pages site with the signals of all locations for
-# indicators whose email only covers some of them. The site is rebuilt from the
+# indicators whose email only covers some of them: a front page with a map and
+# menus to pick an issuance and a location, and one page per location. The site is rebuilt from the
 # approved signals, so it runs after every triage and can be re-run by hand.
 on:
   workflow_dispatch:

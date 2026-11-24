@@ -30,7 +30,7 @@ When fewer than three admin units in a country are in season, a signal can still
 
 All countries with a signal in an issuance are shown on a world map at the top of the email, above the list of locations, coloured by the direction and average return period of the signal: orange for dry, blue for wet, darker for rarer forecasts. Monitored countries without a signal (forecast not unusual, low skill or off season) are light grey and countries that are not monitored are white. The map uses the Equal Earth projection, so countries appear at their true relative size.
 
-The email lists only the countries with a Humanitarian Response Plan. The signals for all countries are published on a [dedicated page](https://ocha-dap.github.io/hdx-signals/), one page per issuance, which the email links to.
+The email lists only the countries with a Humanitarian Response Plan. The signals for all countries are published on a [dedicated site](https://ocha-dap.github.io/hdx-signals/), which the email links to. Its front page has a menu to choose the forecast issuance, a world map of the countries with a signal in that issuance and a menu of those countries. Choosing a country in the menu or on the map opens a page with the signal of that country only.
 
 ## How the rainy season is defined
 

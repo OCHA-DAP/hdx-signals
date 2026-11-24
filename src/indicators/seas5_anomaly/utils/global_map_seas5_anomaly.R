@@ -95,6 +95,44 @@ forecast_window <- function(df_alerts) {
   )
 }
 
+#' Countries of the world in the Equal Earth projection
+#'
+#' Prepares the boundaries for the global map and for the map of the web
+#' page: Antarctica is left out, polygons crossing 180 degrees are split and
+#' the boundaries are simplified.
+#'
+#' @param sf_world Simple features of the world's countries, with the ISO3 code
+#'     in `ISO3CD`
+#'
+#' @returns Simple features in the Equal Earth projection
+#'
+#' @export
+world_projected <- function(sf_world) {
+  sf_world |>
+    dplyr$filter(ISO3CD != "ATA") |>
+    # split the polygons crossing 180 degrees, otherwise their edges are drawn
+    # as lines across the whole map
+    sf$st_wrap_dateline(options = c("WRAPDATELINE=YES", "DATELINEOFFSET=10")) |>
+    sf$st_transform(equal_earth) |>
+    sf$st_simplify(preserveTopology = TRUE, dTolerance = simplify_tolerance)
+}
+
+#' Vertical limits of the world map, in Equal Earth coordinates
+#'
+#' @returns Numeric vector with the bottom and top limit, at `latitude_range`
+#'
+#' @export
+world_y_limits <- function() {
+  sf$st_sfc(
+    lapply(latitude_range, \(latitude) sf$st_point(c(0, latitude))),
+    crs = "OGC:CRS84"
+  ) |>
+    sf$st_transform(equal_earth) |>
+    sf$st_coordinates() |>
+    _[, "Y"] |>
+    unname()
+}
+
 #' World map of the countries with a SEAS5 anomaly alert
 #'
 #' Draws all countries in the Equal Earth projection. Countries with an alert
@@ -130,20 +168,7 @@ seas5_anomaly_global_map <- function(df_alerts, sf_world, data_source, monitored
       )
     )
 
-  sf_map <- sf_world |>
-    dplyr$filter(ISO3CD != "ATA") |>
-    # split the polygons crossing 180 degrees, otherwise their edges are drawn
-    # as lines across the whole map
-    sf$st_wrap_dateline(options = c("WRAPDATELINE=YES", "DATELINEOFFSET=10")) |>
-    sf$st_transform(equal_earth) |>
-    sf$st_simplify(preserveTopology = TRUE, dTolerance = simplify_tolerance)
-
-  y_limits <- sf$st_sfc(
-    lapply(latitude_range, \(latitude) sf$st_point(c(0, latitude))),
-    crs = "OGC:CRS84"
-  ) |>
-    sf$st_transform(equal_earth) |>
-    sf$st_coordinates()
+  sf_map <- world_projected(sf_world)
 
   gg$ggplot() +
     gg$geom_sf(
@@ -165,7 +190,7 @@ seas5_anomaly_global_map <- function(df_alerts, sf_world, data_source, monitored
       linewidth = 0.1
     ) +
     palette_seas5_anomaly$rp_fill_scale(bar_width = 3) +
-    gg$coord_sf(crs = equal_earth, datum = NA, ylim = y_limits[, "Y"], expand = FALSE) +
+    gg$coord_sf(crs = equal_earth, datum = NA, ylim = world_y_limits(), expand = FALSE) +
     gg$labs(
       x = "",
       y = "",

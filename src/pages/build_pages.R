@@ -9,51 +9,78 @@ box::use(
   src/email/components/create_template,
   src/email/components/email_body,
   src/email/components/text_block,
+  src/indicators/seas5_anomaly/utils/alert_seas5_anomaly,
   src/indicators/seas5_anomaly/utils/page_seas5_anomaly,
+  src/indicators/seas5_anomaly/utils/raw_seas5_anomaly,
+  src/indicators/seas5_anomaly/utils/wrangle_seas5_anomaly,
+  src/pages/explorer,
   cs = src/utils/cloud_storage
 )
 
 seas5_anomaly <- "seas5_anomaly"
 
+# direction of a signal as written in its plot title, used when the alert
+# cannot be recomputed from the forecast data
+title_direction <- "^Unusually (dry|wet) .*$"
+
 #' Build the GitHub Pages site of the seasonal rainfall forecast signals
 #'
 #' The emails of the `seas5_anomaly` indicator only cover the locations with a
-#' Humanitarian Response Plan. This builds the pages they link to: one page per
-#' issuance showing the signals of all locations, at
-#' `page_seas5_anomaly$page_path()`, and an index listing the issuances. The
-#' whole site is rebuilt from the approved signals on every run, so nothing is
-#' stored between runs.
+#' Humanitarian Response Plan. This builds the site they link to:
+#'
+#' - a front page (`index.html`) with a menu of the issuances, a world map of
+#' the locations with a signal in the chosen issuance and a menu of those
+#' locations, see `explorer$explorer_body()`;
+#' - one page per location and issuance, at
+#' `page_seas5_anomaly$location_path()`, with the signal of that location only,
+#' opened from the front page.
+#'
+#' The whole site is rebuilt from the approved signals on every run, so nothing
+#' is stored between runs.
 #'
 #' @param df_signals Data frame of approved signals, as in
 #'     `output/signals.parquet`
 #' @param df_ind Indicator mapping, as in `input/indicator_mapping.parquet`
+#' @param df_alerts Data frame of `seas5_anomaly` alerts with the `direction`
+#'     and `rp` of each `iso3` and `date`, used to colour the map
+#' @param sf_world Simple features of the world's countries, with the ISO3 code
+#'     in `ISO3CD` and the name in `ROMNAM`
+#' @param monitored ISO3 codes of the monitored countries
 #' @param dir Directory to write the site to
 #'
 #' @returns Paths of the files written, invisibly
 #'
 #' @export
-build_pages <- function(df_signals, df_ind, dir) {
+build_pages <- function(df_signals, df_ind, df_alerts, sf_world, monitored, dir) {
   campaign_details <- df_ind |>
     dplyr$filter(indicator_id == seas5_anomaly) |>
     dplyr$transmute(title = indicator_subject, banner_url) |>
     as.list()
 
-  pages <- df_signals |>
+  df_locations <- df_signals |>
     dplyr$filter(indicator_id == seas5_anomaly) |>
-    dplyr$arrange(location) |>
-    dplyr$group_by(date) |>
-    dplyr$group_split() |>
-    # latest issuance first
-    rev()
-
-  dates <- as.Date(purrr$map_vec(pages, \(df) unique(df$date)))
-  paths <- page_seas5_anomaly$page_path(dates)
+    dplyr$left_join(
+      dplyr$select(df_alerts, iso3, date, direction, rp),
+      by = c("iso3", "date")
+    ) |>
+    dplyr$mutate(
+      # an alert that can no longer be recomputed keeps its direction, at the
+      # signal threshold
+      direction = dplyr$coalesce(direction, sub(title_direction, "\\1", plot_title)),
+      rp = dplyr$coalesce(rp, alert_seas5_anomaly$seas5_rp_years),
+      path = page_seas5_anomaly$location_path(date, iso3)
+    ) |>
+    dplyr$arrange(dplyr$desc(date), location)
 
   htmls <- c(
-    index_html(campaign_details, dates, paths),
-    purrr$map2_chr(pages, paths, \(df, path) page_html(campaign_details, df, path))
+    explorer$explorer_body(campaign_details$title, df_locations, sf_world, monitored) |>
+      site_template(campaign_details, ""),
+    purrr$map_chr(
+      split(df_locations, seq_len(nrow(df_locations))),
+      \(df) location_html(campaign_details, df)
+    )
   )
-  files <- file.path(dir, c("index.html", paths))
+  files <- file.path(dir, c("index.html", df_locations$path))
 
   purrr$walk(unique(dirname(files)), dir.create, recursive = TRUE, showWarnings = FALSE)
   purrr$walk2(htmls, files, \(html, file) writeLines(html, file, useBytes = TRUE))
@@ -61,38 +88,33 @@ build_pages <- function(df_signals, df_ind, dir) {
   invisible(files)
 }
 
-#' HTML of the page of an issuance
+#' HTML of the page of a location and issuance
 #'
-#' Same body as the campaign archive, so all locations are shown.
-#'
-#' @param campaign_details List with the `title` and `banner_url` of the indicator
-#' @param df_signals Signals of the issuance
-#' @param path Path of the page within the site
-#'
-#' @returns HTML string
-page_html <- function(campaign_details, df_signals, path) {
-  email_body$create_body(
-    campaign_details = campaign_details,
-    df_campaign_content = df_signals
-  ) |>
-    site_template(campaign_details, path)
-}
-
-#' HTML of the index, listing the issuances from the latest
+#' Same body as the campaign, with that location only, under a link back to
+#' the front page opened on the issuance.
 #'
 #' @param campaign_details List with the `title` and `banner_url` of the indicator
-#' @param dates Dates of the issuances
-#' @param paths Paths of their pages within the site
+#' @param df_location Single-row data frame with the signal of the location
 #'
 #' @returns HTML string
-index_html <- function(campaign_details, dates, paths) {
-  items <- glue$glue("<li><p><a href='{paths}'>{format(dates, '%B %Y')}</a></p></li>")
-  text_block$add_text(
-    text = paste0("<ul>", paste(items, collapse = "\n"), "</ul>"),
-    header = paste0(campaign_details$title, ", by forecast issuance"),
-    header_level = 1
+location_html <- function(campaign_details, df_location) {
+  # relative, so the site also works when served from another address
+  front_page <- paste0(
+    "../../?issuance=", page_seas5_anomaly$issuance_id(df_location$date)
+  )
+  paste0(
+    text_block$add_text(
+      text = glue$glue(
+        "<a href='{front_page}'>All locations with a signal in the ",
+        "{format(df_location$date, '%B %Y')} forecast</a>"
+      )
+    ),
+    email_body$create_body(
+      campaign_details = campaign_details,
+      df_campaign_content = df_location
+    )
   ) |>
-    site_template(campaign_details, "index.html")
+    site_template(campaign_details, df_location$path)
 }
 
 #' Wrap a body in the HDX Signals template, for the web
@@ -123,9 +145,22 @@ site_template <- function(body, campaign_details, path) {
 }
 
 if (is.null(box::name())) {
+  df_signals <- cs$read_az_file("output/signals.parquet")
+  issuances <- unique(df_signals$date[df_signals$indicator_id == seas5_anomaly])
+
+  # direction and return period of the signals are not stored with them, so
+  # the alerts of the issuances are recomputed from the forecast history
+  df_wrangled <- raw_seas5_anomaly$raw(full_history = TRUE) |>
+    wrangle_seas5_anomaly$wrangle()
+
   build_pages(
-    df_signals = cs$read_az_file("output/signals.parquet"),
+    df_signals = df_signals,
     df_ind = cs$read_az_file("input/indicator_mapping.parquet"),
+    df_alerts = df_wrangled |>
+      dplyr$filter(date %in% issuances) |>
+      alert_seas5_anomaly$alert(),
+    sf_world = cs$read_az_file("input/un_geodata_complex.geojson"),
+    monitored = unique(df_wrangled$iso3),
     dir = "_site"
   )
 }

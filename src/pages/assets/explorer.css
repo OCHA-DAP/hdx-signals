@@ -1,0 +1,80 @@
+.explorer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 16px 0;
+}
+
+.explorer-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.explorer-controls select {
+  min-width: 220px;
+  padding: 8px;
+  border: 1px solid #9db1b3;
+  border-radius: 4px;
+  background-color: #ffffff;
+  font: inherit;
+  font-weight: 400;
+}
+
+.explorer-map {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.explorer-map path {
+  stroke: #c4d0d1;
+  stroke-width: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.explorer-map a path {
+  stroke: #ffffff;
+  cursor: pointer;
+}
+
+.explorer-map a:hover path,
+.explorer-map a:focus path {
+  stroke: #101212;
+  stroke-width: 1.5;
+}
+
+.explorer-legend {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  color: #3f4748;
+}
+
+.explorer-bar {
+  max-width: 320px;
+  height: 10px;
+  border: 1px solid #d8e0e1;
+}
+
+.explorer-bar-labels {
+  display: flex;
+  justify-content: space-between;
+  max-width: 320px;
+  margin: 2px 0 8px;
+}
+
+.explorer-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin: 0 6px 0 0;
+  border: 1px solid #c4d0d1;
+  vertical-align: middle;
+}
+
+.explorer-swatches > span {
+  display: inline-block;
+  margin-right: 16px;
+}
