@@ -38,7 +38,7 @@ on:
 
 jobs:
     run:
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         env:
           HS_EMAIL: ${{ secrets.HS_EMAIL}}
           HS_SURVEY_LINK: ${{ secrets.HS_SURVEY_LINK}}

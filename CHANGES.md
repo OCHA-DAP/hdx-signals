@@ -1,4 +1,6 @@
 # Changes
+## 0.6.3.1 (30 November 2026)
+- Fixed no signals being generated since 19 October. `ubuntu-latest` moved to Ubuntu 26.04, where R segfaults while drawing plot and map text (`freetype: error code 98`, then `caught segfault` in `grid.Call.graphics(C_text, ...)`) inside `generate_images()`. Every monitor that found a new alert crashed before saving it, while the job still reported success. All `monitor_*.yaml` workflows now run on `ubuntu-24.04` until font rendering works on 26.04.
 ## 0.6.3.0 (22 October 2026)
 - Removed the `Publish PROMPTS.md` workflow (`.github/workflows/publish_prompts.yml`) and its `src/repo/publish_prompts.R` script. The `docs/` folder was removed from the repo in July, but the script still wrote to `docs/PROMPTS.md`, so the workflow failed with `cannot open file 'docs/PROMPTS.md': No such file or directory` on any pull request that added or changed an indicator prompt file (first hit by #362).
 ## 0.6.2.9 (20 October 2026)
