@@ -83,4 +83,4 @@ jobs:
                 retry_on: error
                 retry_wait_seconds: 120
                 shell: bash
-                command: Rscript ./src/indicators/acled_conflict/__init__.R
+                command: Rscript ./src/indicators/acled_conflict/__init__.R || exit 1
