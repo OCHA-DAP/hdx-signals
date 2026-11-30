@@ -81,4 +81,4 @@ jobs:
                 retry_on: error
                 retry_wait_seconds: 120
                 shell: bash
-                command: Rscript ./src/indicators/acaps_inform_severity/__init__.R
+                command: Rscript ./src/indicators/acaps_inform_severity/__init__.R || exit 1

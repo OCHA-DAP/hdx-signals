@@ -100,7 +100,7 @@ jobs:
           retry_on: error
           retry_wait_seconds: 120
           shell: bash
-          command: Rscript ./src/run/run_triage_signals.R
+          command: Rscript ./src/run/run_triage_signals.R || exit 1
 
       # `update_homepage_signals()` writes to a repository file rather than to
       # Azure, so the approved signal is only displayed on the HDX homepage once

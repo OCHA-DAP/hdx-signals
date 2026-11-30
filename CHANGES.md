@@ -1,4 +1,6 @@
 # Changes
+## 0.6.3.2 (30 November 2026)
+- Fixed workflows reporting success when R crashes. The `nick-fields/retry` action only treats a positive exit code as a failure; when R segfaults it is killed by a signal, which Node reports as a `null` exit code, so the step passed without a retry. This hid the font rendering crash fixed in 0.6.3.1 for six weeks. The `Rscript` command in all `monitor_*.yaml` workflows and in `triage_signals.yaml` now ends with `|| exit 1`, so bash turns a signal death into exit code 1 and the step retries, then fails.
 ## 0.6.3.1 (30 November 2026)
 - Fixed no signals being generated since 19 October. `ubuntu-latest` moved to Ubuntu 26.04, where R segfaults while drawing plot and map text (`freetype: error code 98`, then `caught segfault` in `grid.Call.graphics(C_text, ...)`) inside `generate_images()`. Every monitor that found a new alert crashed before saving it, while the job still reported success. All `monitor_*.yaml` workflows now run on `ubuntu-24.04` until font rendering works on 26.04.
 ## 0.6.3.0 (22 October 2026)
