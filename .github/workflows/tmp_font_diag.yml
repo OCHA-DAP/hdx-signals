@@ -1,0 +1,47 @@
+name: TMP font diagnostics
+
+on:
+  push:
+    branches: [fix/fonts-ubuntu-26.04]
+    paths: [".github/font-diag/**", ".github/workflows/tmp_font_diag.yml"]
+
+jobs:
+  diag:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up environment
+        uses: ocha-dap/hdx-signals-actions@v3
+      - name: System font libraries
+        run: |
+          dpkg -l | grep -E "libfreetype|libcairo2 |libharfbuzz0|libpng16" | awk '{print $2, $3}'
+      - name: Install latest font packages into a side library
+        run: |
+          mkdir -p "$RUNNER_TEMP/extra-lib"
+          echo "DIAG_EXTRA_LIB=$RUNNER_TEMP/extra-lib" >> "$GITHUB_ENV"
+          Rscript -e 'install.packages(c("showtext", "sysfonts", "showtextdb", "ragg", "systemfonts", "textshaping"), lib = file.path(Sys.getenv("RUNNER_TEMP"), "extra-lib"))' || true
+      - name: Run cases
+        run: |
+          : > summary.txt
+          for c in plain_png showtext_fontinfo showtext_dpi300 showtext_dpi96 showtext_builtin_font showtext_pdf real_theme latest_showtext_dpi300 ragg_systemfonts; do
+            echo "::group::case $c"
+            Rscript .github/font-diag/diag.R "$c" > "log_$c.txt" 2>&1
+            status=$?
+            grep -v "freetype: error" "log_$c.txt" | tail -40
+            echo "::endgroup::"
+            echo "RESULT $c exit=$status ft_errors=$(grep -c 'freetype: error' "log_$c.txt") segfault=$(grep -c 'caught segfault' "log_$c.txt") ok=$(grep -c CASE_OK "log_$c.txt")" | tee -a summary.txt
+          done
+          echo "=========== SUMMARY ${{ matrix.os }}"
+          cat summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: font-diag-${{ matrix.os }}
+          path: |
+            font-diag-out
+            log_*.txt
+            summary.txt
