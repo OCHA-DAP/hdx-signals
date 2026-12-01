@@ -55,7 +55,7 @@ switch(
   showtext_fontinfo = {
     use_showtext(300)
     print(sysfonts::font_families())
-    files <- list.files(tempdir(), pattern = "\.(ttf|otf|woff2?)$", recursive = TRUE, full.names = TRUE)
+    files <- list.files(tempdir(), pattern = "[.](ttf|otf|woff2?)$", recursive = TRUE, full.names = TRUE)
     print(data.frame(file = basename(files), size = file.size(files)))
     for (f in utils::head(files, 3)) print(readBin(f, "raw", 8))
   },

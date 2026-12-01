@@ -23,9 +23,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/extra-lib"
           echo "DIAG_EXTRA_LIB=$RUNNER_TEMP/extra-lib" >> "$GITHUB_ENV"
-          Rscript -e 'install.packages(c("showtext", "sysfonts", "showtextdb", "ragg", "systemfonts", "textshaping"), lib = file.path(Sys.getenv("RUNNER_TEMP"), "extra-lib"))' || true
+          Rscript --vanilla -e 'install.packages(c("showtext", "sysfonts", "showtextdb", "ragg", "systemfonts", "textshaping"), lib = file.path(Sys.getenv("RUNNER_TEMP"), "extra-lib"), repos = Sys.getenv("RSPM"))' || true
+          ls "$RUNNER_TEMP/extra-lib"
       - name: Run cases
         run: |
+          set +e
           : > summary.txt
           for c in plain_png showtext_fontinfo showtext_dpi300 showtext_dpi96 showtext_builtin_font showtext_pdf real_theme latest_showtext_dpi300 ragg_systemfonts; do
             echo "::group::case $c"
