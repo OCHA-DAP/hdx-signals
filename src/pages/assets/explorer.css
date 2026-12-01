@@ -53,19 +53,52 @@
 
 .explorer-legend {
   margin: 12px 0 4px;
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 14px;
   color: #3f4748;
 }
 
-.explorer-bar {
-  max-width: 320px;
-  height: 10px;
-  border: 1px solid #d8e0e1;
+.explorer-legend-title,
+.explorer-chips b {
+  font-weight: 500;
 }
 
-.explorer-bar-labels {
+.explorer-legend-title {
+  margin-bottom: 8px;
+}
+
+.explorer-chips {
   display: flex;
-  justify-content: space-between;
-  max-width: 320px;
-  margin: 2px 0 8px;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+/* the labels of the ends sit beside the chips, not under them */
+.explorer-chips b {
+  margin: -1px 6px 0;
+}
+
+.explorer-chips b:first-child {
+  margin-left: 0;
+}
+
+.explorer-chip {
+  width: 56px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.explorer-chip i {
+  display: block;
+  box-sizing: border-box;
+  height: 12px;
+  margin-bottom: 4px;
+}
+
+.explorer-chip-extra {
+  margin-left: 18px;
+}
+
+.explorer-chip-extra i {
+  border: 1px solid;
 }

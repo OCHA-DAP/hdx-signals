@@ -7,7 +7,6 @@ box::use(
 )
 
 box::use(
-  src/indicators/seas5_anomaly/utils/alert_seas5_anomaly,
   src/indicators/seas5_anomaly/utils/global_map_seas5_anomaly,
   src/indicators/seas5_anomaly/utils/page_seas5_anomaly,
   src/indicators/seas5_anomaly/utils/palette_seas5_anomaly
@@ -17,9 +16,6 @@ box::use(
 svg_width <- 1000
 svg_digits <- 1
 
-# return periods at which the colour bar of the legend is sampled and labelled
-legend_stops <- seq(-30, 30, by = 0.5)
-legend_labels <- c("Dry 30+", "20", "10", "5", "5", "10", "20", "30+ wet")
 
 #' Front page of the seasonal rainfall forecast site
 #'
@@ -77,10 +73,10 @@ explorer_body <- function(title, df_locations, sf_world, monitored) {
 #' Data of the front page, as JSON
 #'
 #' One entry per issuance, latest first, with its locations in alphabetical
-#' order: name, headline, path of the page and fill colour on the map, from
-#' `palette_seas5_anomaly$rp_fill_scale()`. As on the global map, a location
-#' whose average return period is below the signal threshold is coloured at the
-#' threshold.
+#' order: name, headline, path of the page and fill colour on the map, the
+#' one of the class of its return period (`palette_seas5_anomaly$rp_fill()`),
+#' as on the global map. Monitored countries without a signal take the
+#' neutral colour and countries that are not monitored are white.
 #'
 #' @param df_locations Data frame with one row per location and issuance, see
 #'     `explorer_body()`
@@ -88,13 +84,10 @@ explorer_body <- function(title, df_locations, sf_world, monitored) {
 #'
 #' @returns JSON string, safe to embed in a `<script>` element
 explorer_json <- function(df_locations, monitored) {
-  fill_scale <- palette_seas5_anomaly$rp_fill_scale()
   issuances <- df_locations |>
     dplyr$arrange(dplyr$desc(date), location) |>
     dplyr$mutate(
-      fill = fill_scale$map(palette_seas5_anomaly$signed_rp(
-        direction, pmax(rp, alert_seas5_anomaly$seas5_rp_years)
-      )),
+      fill = palette_seas5_anomaly$rp_fill(direction, rp),
       url = page_seas5_anomaly$location_path(date, iso3)
     ) |>
     dplyr$group_by(date) |>
@@ -113,8 +106,8 @@ explorer_json <- function(df_locations, monitored) {
     issuances = issuances,
     monitored = sort(unique(monitored)),
     fills = list(
-      noSignal = palette_seas5_anomaly$no_signal_fill,
-      notMonitored = "#FFFFFF"
+      noSignal = palette_seas5_anomaly$neutral_fill,
+      notMonitored = palette_seas5_anomaly$not_monitored_fill
     )
   ) |>
     jsonlite$toJSON(auto_unbox = TRUE) |>
@@ -170,21 +163,32 @@ world_svg <- function(sf_world) {
 
 #' Legend of the map
 #'
-#' Colour bar of the return period and, as text, the meaning of light grey and
-#' white, worded as in the caption of the global map of the campaign.
+#' Same legend as the global map of the campaign: one row of joined chips with
+#' the return period classes, from the rarest dry class to the rarest wet
+#' class, between "Dry" and "Wet", then the chip of the countries that are
+#' not monitored.
 #'
 #' @returns HTML string
 legend_html <- function() {
-  fill_scale <- palette_seas5_anomaly$rp_fill_scale()
-  stops <- paste(fill_scale$map(legend_stops), collapse = ", ")
-  labels <- paste0("<span>", legend_labels, "</span>", collapse = "")
+  fills <- c(
+    rev(palette_seas5_anomaly$class_fills("dry")),
+    palette_seas5_anomaly$class_fills("wet")[-1]
+  )
+  chips <- glue$glue(
+    '<span class="explorer-chip"><i style="background:{fills}"></i>{names(fills)}</span>'
+  )
+  not_monitored <- global_map_seas5_anomaly$not_monitored_chip
   glue$glue(
     '
 <div class="explorer-legend">
-    <div>{palette_seas5_anomaly$legend_title}</div>
-    <div class="explorer-bar" style="background:linear-gradient(to right, {stops})"></div>
-    <div class="explorer-bar-labels">{labels}</div>
-    <div>{global_map_seas5_anomaly$grey_note}</div>
+    <div class="explorer-legend-title">{palette_seas5_anomaly$legend_title}</div>
+    <div class="explorer-chips">
+        <b>Dry</b>{paste(chips, collapse = "")}<b>Wet</b>
+        <span class="explorer-chip explorer-chip-extra">
+            <i style="background:{not_monitored$fill};border-color:{not_monitored$border}"></i>
+            {not_monitored$label}
+        </span>
+    </div>
 </div>
     '
   )

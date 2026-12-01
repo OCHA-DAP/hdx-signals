@@ -48,7 +48,7 @@ test_that("mc_upload_plot works properly", {
     height = 6,
     width = 4,
     unit = "in",
-    dpi = 300
+    dpi = 306
   )
 
   expect_called(mock_knitr_crop, 0)

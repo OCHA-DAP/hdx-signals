@@ -142,11 +142,18 @@ test_that("the front page embeds the issuances, map and menus", {
   expect_equal(november[[1]]$url, "seas5_anomaly/2026-11/ETH.html")
   expect_equal(november[[1]]$headline, "Headline ETH")
 
-  # dry at the top of the scale is the darkest orange; a wet alert below the
-  # threshold and one without a recomputed alert take the lightest blue
+  # dry in the rarest class is the darkest orange, a wet alert below the
+  # threshold is neutral and one without a recomputed alert, drawn at the
+  # threshold, takes the lightest blue
   expect_equal(toupper(november[[1]]$fill), "#7F5619")
-  expect_equal(toupper(november[[2]]$fill), "#74A1E8")
+  expect_equal(toupper(november[[2]]$fill), "#D8E0E1")
   expect_equal(toupper(data$issuances[[2]]$locations[[1]]$fill), "#74A1E8")
+
+  # the legend has the seven classes and the chip of the other countries
+  expect_length(gregexpr('class="explorer-chip"', html, fixed = TRUE)[[1]], 7)
+  expect_match(html, "Not monitored", fixed = TRUE)
+  expect_equal(toupper(data$fills$noSignal), "#D8E0E1")
+  expect_equal(toupper(data$fills$notMonitored), "#FFFFFF")
 
   expect_equal(unlist(data$monitored), c("ETH", "FRA", "KEN", "SOM"))
 })

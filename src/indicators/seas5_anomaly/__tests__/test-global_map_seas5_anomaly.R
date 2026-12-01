@@ -50,16 +50,21 @@ test_that("the global map is equal area and colours the alerting countries", {
   expect_s3_class(p, "ggplot")
   expect_equal(p$coordinates$crs, "+proj=eqearth")
 
-  # all countries but Antarctica in the white base layer
+  # all countries but Antarctica in the base layer, white as not monitored
   expect_setequal(p$layers[[1]]$data$ISO3CD, c("ETH", "SOM", "KEN", "USA"))
-  expect_equal(p$layers[[1]]$aes_params$fill, "white")
+  expect_equal(p$layers[[1]]$aes_params$fill, "#FFFFFF")
 
-  # monitored countries in light grey on top of it
+  # monitored countries over it, in the neutral colour
   expect_setequal(p$layers[[2]]$data$ISO3CD, c("ETH", "SOM", "KEN"))
+  expect_equal(toupper(p$layers[[2]]$aes_params$fill), "#D8E0E1")
 
-  # alerting countries on top, with the signed return period of their latest
-  # alert: an average return period below the threshold is drawn at it
+  # alerting countries on top, in the colour of the class of their latest
+  # alert: an average return period below the threshold is neutral
   df_alerting <- sf$st_drop_geometry(p$layers[[3]]$data)
   expect_equal(df_alerting$ISO3CD, c("ETH", "SOM"))
-  expect_equal(df_alerting$signed_rp, c(-5, 25))
+  expect_equal(df_alerting$fill, c("#D8E0E1", "#1862D8"))
+
+  # the disclaimer is drawn apart from the caption, and nothing explains greys
+  expect_match(p$labels$caption, "^The boundaries and names")
+  expect_no_match(p$labels$x, "Light grey|boundaries and names")
 })

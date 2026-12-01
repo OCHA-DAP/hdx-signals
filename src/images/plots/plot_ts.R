@@ -2,12 +2,11 @@ box::use(
   gg = ggplot2,
   scales,
   gghdx,
-  dplyr,
-  grid,
-  grDevices
+  dplyr
 )
 
 box::use(
+  src/images/pixels,
   src/images/plots/theme_signals,
   src/images/plots/breaks_date,
   src/images/plots/hdx_signals_palette
@@ -17,6 +16,9 @@ box::use(
 #'
 #' Plots time series data. Requires date column and value to be passed in, which
 #' will be visualized as a line plot. Adds in the basic Signals theme as well.
+#' Follows the HDX data visualization guidelines for a single line: a 3 pixel
+#' line in the primary blue with its last point marked, no fill, shadow or
+#' gradient under it, and no tick marks.
 #'
 #' @param df Data frame to plot
 #' @param val_col Values column to plot
@@ -43,16 +45,6 @@ plot_ts <- function(
     )
 
 
-  # area fill fades from 16% opacity at the line down to fully transparent,
-  # per the HDX dataviz style guide
-  area_fill <- grid$linearGradient(
-    colours = c(
-      grDevices$adjustcolor(hdx_signals_palette$primary_blue, alpha.f = 0.16),
-      grDevices$adjustcolor(hdx_signals_palette$primary_blue, alpha.f = 0)
-    ),
-    x1 = 0, y1 = 1, x2 = 0, y2 = 0
-  )
-
   p <- plot_df |>
     gg$ggplot(
       mapping = gg$aes(
@@ -60,28 +52,18 @@ plot_ts <- function(
         y = .data[[val_col]]
       )
     ) +
-    gg$geom_area(
-      fill = area_fill,
-      color = NA
-    ) +
     gg$geom_line(
-      linewidth = 1.1,
+      linewidth = pixels$px_line(3),
       color = hdx_signals_palette$primary_blue
     )
 
   endpoint <- dplyr$filter(df, date == max(date, as.Date("1500-01-01")))
 
-  # signature endpoint dot: solid marker over a soft halo, per HDX redesign
+  # the last point is marked with a solid dot
   p <- p +
     gg$geom_point(
       data = endpoint,
-      size = 4.4,
-      alpha = 0.18,
-      color = hdx_signals_palette$primary_blue
-    ) +
-    gg$geom_point(
-      data = endpoint,
-      size = 2,
+      size = 2.4,
       color = hdx_signals_palette$primary_blue
     )
   p <- p +
@@ -109,8 +91,7 @@ plot_ts <- function(
   # determine where to place the margin
   margin_location <- if (inherits(subtitle, "waiver")) "title" else "subtitle"
   p +
-    theme_signals$theme_signals(
-      margin_location = margin_location,
-      x_axis_ticks = TRUE
-    )
+    theme_signals$theme_signals(margin_location = margin_location) +
+    # a line chart needs no axis line
+    gg$theme(axis.line.x = gg$element_blank())
 }

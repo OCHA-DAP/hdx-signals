@@ -10,12 +10,12 @@ box::use(
 box::use(
   src/images/create_images,
   src/images/plots/caption,
-  src/images/plots/hdx_signals_palette,
   src/images/maps/sf_adm0,
   src/images/maps/map_theme,
   src/indicators/seas5_anomaly/utils/alert_seas5_anomaly,
   src/indicators/seas5_anomaly/utils/palette_seas5_anomaly,
   src/indicators/seas5_anomaly/utils/plot_seas5_anomaly,
+  src/indicators/seas5_anomaly/utils/style_seas5_anomaly,
   cs = src/utils/cloud_storage,
   src/utils/download_shapefile,
   src/utils/iso3_shift_longitude
@@ -25,28 +25,29 @@ box::use(
 # period: units below the threshold, the three return period classes of the
 # alerting units (light to dark within each direction), then the off-season
 # units and the in-season units held back by low skill, so every unit on the
-# map is accounted for in the legend. Off-season units are light grey and
-# low-skill units are the same grey, hatched.
+# map is accounted for in the legend. Off-season units are white and
+# low-skill units white with light hatching, both outlined in grey.
 class_levels <- palette_seas5_anomaly$class_levels
 class_patterns <- stats$setNames(
   ifelse(class_levels == palette_seas5_anomaly$low_skill_label, "stripe", "none"),
   class_levels
 )
 
-# Legend text in points on the widest, 6 inch, canvas, as in the legend of the
-# country plot. Narrower canvases are shown at the same width in the campaign,
-# so their text is scaled down with the canvas to look the same size. The
-# caption is scaled the same way.
-legend_text_size <- 8
-legend_title_size <- 9
-legend_key_size <- 0.14
+unassessed_classes <- c(
+  palette_seas5_anomaly$off_season_label, palette_seas5_anomaly$low_skill_label
+)
+
+# Sizes are in pixels of the image as shown in the campaign, see
+# `style_seas5_anomaly$px()`. Canvases narrower than the widest, 6 inch, one
+# are shown at the same width, so their text and lines are scaled down with
+# the canvas to look the same size.
 max_map_width <- 6
 
-# stripe spacing and density, with the spacing in inches so the stripes look the
-# same on every unit; the ggpattern default is relative to each unit's bounding
-# box and collapses into solid grey on the small units of wide or crowded maps
-stripe_spacing <- 0.06
-stripe_density <- 0.35
+# hatching of the low-skill units: lines `stripe_pixels` wide, one every
+# `stripe_spacing` pixels. The spacing is absolute so the stripes look the same
+# on every unit; the ggpattern default is relative to each unit's bounding box
+stripe_pixels <- 2
+stripe_spacing <- 6
 
 #' Map SEAS5 anomaly
 #'
@@ -91,12 +92,12 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
 #' signal threshold, only the first, the one of the alert, is mapped. Shades
 #' every admin 1 unit
 #' that qualifies for that trimester and direction by its return period class,
-#' using the direction's colour scale from `palette_seas5_anomaly`. Units
-#' outside their rainy season for that trimester are light grey; in-season
-#' units held back by low skill are light grey and hatched, and in-season
+#' using the direction's colours from `palette_seas5_anomaly`. Units
+#' outside their rainy season for that trimester are white; in-season
+#' units held back by low skill are white with light hatching, and in-season
 #' units below the return period threshold take the neutral colour of the
-#' country plot. The legend text is sized for the canvas of the country, see
-#' `legend_text_size`.
+#' country plot. The legend is drawn above the map by
+#' `style_seas5_anomaly$legend_guide()`.
 #' Boundaries come from the OCHA CODs on fieldmaps.io, the same source as the
 #' pcodes in the data. Returns `NULL` when the boundaries cannot be downloaded
 #' so the campaign is generated without a map.
@@ -136,6 +137,15 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
   sf_units <- sf_adm1 |>
     dplyr$rename_with(tolower) |>
     dplyr$inner_join(df_units, by = c("adm1_pcode" = "pcode")) |>
+    # unassessed units first, so the white borders of the units in season
+    # are drawn over their grey ones
+    dplyr$mutate(
+      unassessed = rp_class %in% unassessed_classes,
+      border = dplyr$if_else(
+        unassessed, palette_seas5_anomaly$unit_border, "#FFFFFF"
+      )
+    ) |>
+    dplyr$arrange(dplyr$desc(unassessed)) |>
     iso3_shift_longitude$iso3_shift_longitude(iso3)
 
   sf_list <- sf_adm0$sf_adm0(iso3 = iso3, action = "nothing")
@@ -149,82 +159,69 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
   ) |>
     sub(pattern = "; Boundaries", replacement = "\nBoundaries", fixed = TRUE)
 
-  class_fills <- stats$setNames(
-    c(
-      palette_seas5_anomaly$neutral_fill,
-      palette_seas5_anomaly$direction_palettes[[signal$direction]],
-      palette_seas5_anomaly$no_signal_fill,
-      palette_seas5_anomaly$no_signal_fill
-    ),
-    class_levels
+  class_fills <- c(
+    palette_seas5_anomaly$class_fills(signal$direction),
+    stats$setNames(
+      rep(palette_seas5_anomaly$unassessed_fill, 2), unassessed_classes
+    )
+  )
+  unassessed_chip <- list(
+    fill = palette_seas5_anomaly$unassessed_fill,
+    border = palette_seas5_anomaly$chip_border
   )
 
   canvas_width <- cs$read_az_file_cached("input/iso3_map_settings.json") |>
     dplyr$filter(iso3 == !!iso3) |>
     dplyr$pull(width)
-  legend_scale <- min(canvas_width, max_map_width) / max_map_width
+  canvas_scale <- min(canvas_width, max_map_width) / max_map_width
 
-  p <- gg$ggplot() +
+  gg$ggplot() +
     gg$geom_sf(
       data = sf_list$sf_adm0
     ) +
     ggpattern$geom_sf_pattern(
       data = sf_units,
-      mapping = gg$aes(fill = rp_class, pattern = rp_class),
-      color = "white",
-      linewidth = 0.1,
-      pattern_fill = palette_seas5_anomaly$low_skill_stripe,
-      pattern_colour = palette_seas5_anomaly$low_skill_stripe,
+      mapping = gg$aes(fill = rp_class, pattern = rp_class, colour = border),
+      linewidth = style_seas5_anomaly$px_line(1, canvas_scale),
+      pattern_fill = palette_seas5_anomaly$hatch_colour,
+      pattern_colour = NA,
       pattern_angle = 45,
-      pattern_density = stripe_density,
-      pattern_spacing = stripe_spacing,
+      pattern_density = stripe_pixels / stripe_spacing,
+      pattern_spacing = style_seas5_anomaly$px(stripe_spacing, canvas_scale),
       pattern_units = "in",
-      pattern_key_scale_factor = 0.5,
-      # draw a swatch for every class, including those absent from this
-      # country, so the legend reads the same across campaigns
-      show.legend = TRUE
+      show.legend = FALSE
     ) +
-    gg$scale_fill_manual(
-      values = class_fills,
-      drop = FALSE
-    ) +
-    ggpattern$scale_pattern_manual(
-      values = class_patterns,
-      drop = FALSE
+    gg$scale_fill_manual(values = class_fills) +
+    gg$scale_colour_identity() +
+    ggpattern$scale_pattern_manual(values = class_patterns) +
+    # the same legend on every map, including the classes absent from this
+    # country
+    gg$guides(
+      custom = style_seas5_anomaly$legend_guide(
+        direction = signal$direction,
+        extras = list(
+          c(label = palette_seas5_anomaly$off_season_label, unassessed_chip),
+          c(
+            label = palette_seas5_anomaly$low_skill_label,
+            unassessed_chip,
+            hatch = TRUE
+          )
+        ),
+        scale = canvas_scale
+      )
     ) +
     gg$coord_sf(
       clip = "off",
       crs = "OGC:CRS84"
     ) +
     gg$labs(
-      x = "",
-      y = "",
-      fill = palette_seas5_anomaly$legend_title,
-      pattern = palette_seas5_anomaly$legend_title,
-      title = title,
-      caption = map_caption
+      title = title
     ) +
+    map_theme$footer_labs(map_caption) +
     map_theme$map_theme(
       iso3 = iso3,
       use_map_settings = TRUE,
       margin_location = "title"
     ) +
-    gg$theme(
-      legend.key = gg$element_rect(color = hdx_signals_palette$hairline, fill = NA),
-      legend.title = gg$element_text(size = legend_title_size * legend_scale, hjust = 0),
-      legend.text = gg$element_text(size = legend_text_size * legend_scale),
-      legend.key.size = gg$unit(legend_key_size * legend_scale, "in"),
-      legend.margin = gg$margin(),
-      plot.caption = gg$element_text(
-        size = palette_seas5_anomaly$caption_text_size * legend_scale
-      )
-    )
-
-  # wide countries get a horizontal legend under the map: one row with the
-  # title on top, so the legend takes as little height from the map as possible
-  if (identical(p$theme$legend.direction, "horizontal")) {
-    legend_rows <- gg$guide_legend(nrow = 1, title.position = "top")
-    p <- p + gg$guides(fill = legend_rows, pattern = legend_rows)
-  }
-  p
+    style_seas5_anomaly$theme_seas5(canvas_scale, disclaimer = TRUE)
 }

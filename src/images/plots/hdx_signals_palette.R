@@ -20,13 +20,29 @@ data_grid_blue <- "#4681E0"
 #' @export
 hairline <- "#D8E0E1"
 
+# Text colours of the HDX dataviz guidelines, all at least 4.5:1 on white:
+# titles and labels inside light marks (neutral 9), axis labels, legends and
+# subtitles (neutral 8, `text_axis`), source lines and notes (neutral 7)
 #' @rdname primary_blue
 #' @export
-text_muted <- "#9DB1B3"
+text_muted <- "#5E6A6B"
 
 #' @rdname primary_blue
 #' @export
-text_headline <- "#101212"
+text_axis <- "#3F4748"
+
+#' @rdname primary_blue
+#' @export
+text_headline <- "#1F2324"
+
+# Gridlines (neutral 3) and the zero baseline of bars (neutral 6)
+#' @rdname primary_blue
+#' @export
+gridline <- "#C4D0D1"
+
+#' @rdname primary_blue
+#' @export
+baseline <- "#7E8E8F"
 
 #' @rdname primary_blue
 #' @export

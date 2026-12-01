@@ -6,12 +6,14 @@ box::use(
   grid,
   knitr,
   magick, # nolint silent requirement for cropping file
-  gt
+  gt,
+  showtext
 )
 
 box::use(
   src/email/mailchimp/base_api,
   src/email/mailchimp/folders,
+  src/images/pixels,
   src/utils/hs_local,
   src/utils/temp_file
 )
@@ -136,13 +138,20 @@ mc_upload_table <- function(table, name, folder, height, width, crop = FALSE, pr
 mc_upload_plot <- function(plot, name, folder, height, width, crop = FALSE, preview = FALSE, ...) {
   fp <- temp_file$temp_file(fileext = ".png")
 
+  # saved at twice the width the image is shown at in the email; showtext
+  # draws the text at the resolution it is told, which has to match
+  # The plot is built first, as building it sets the resolution of its own.
+  force(plot)
+  dpi <- pixels$export_dpi(width)
+  showtext$showtext_opts(dpi = dpi)
+
   ggplot2$ggsave(
     filename = fp,
     plot = plot,
     height = height,
     width = width,
     units = "in",
-    dpi = 300,
+    dpi = dpi,
     ...
   )
 

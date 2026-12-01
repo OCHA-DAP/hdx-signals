@@ -6,6 +6,7 @@ box::use(
 
 box::use(
   src/images/create_images,
+  src/images/pixels,
   src/images/plots/theme_signals,
   src/images/plots/caption,
   src/images/plots/hdx_signals_palette
@@ -79,8 +80,8 @@ food_basket_ts <- function(df_wrangled, df_raw, title, date) {
     ) +
     gg$geom_hline(
       yintercept = 0,
-      color = hdx_signals_palette$hairline,
-      linewidth = 0.5
+      color = hdx_signals_palette$baseline,
+      linewidth = pixels$px_line(1)
     ) +
     gg$geom_bar(
       stat = "identity",

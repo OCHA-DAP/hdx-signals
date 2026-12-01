@@ -84,13 +84,11 @@ map_points <- function(
       crs = "OGC:CRS84"
     ) +
     gg$labs(
-      x = "",
-      y = "",
       size = size,
       title = title,
-      subtitle = subtitle,
-      caption = caption
+      subtitle = subtitle
     ) +
+    map_theme$footer_labs(caption) +
     map_theme$map_theme(
       iso3 = iso3,
       use_map_settings = use_map_settings

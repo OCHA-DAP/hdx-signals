@@ -11,6 +11,7 @@ box::use(
   src/images/save_image,
   src/indicators/seas5_anomaly/utils/alert_seas5_anomaly,
   src/indicators/seas5_anomaly/utils/palette_seas5_anomaly,
+  src/indicators/seas5_anomaly/utils/style_seas5_anomaly,
   cs = src/utils/cloud_storage,
   src/utils/formatters
 )
@@ -28,21 +29,24 @@ simplify_tolerance <- 10000
 # canvas in inches: Equal Earth is about twice as wide as it is high, plus the
 # title, legend and caption
 map_width <- 6
-map_height <- 4.7
+# width of the map itself in pixels of the image as shown in the campaign
+map_pixels <- 604
+map_height <- 4.45
 
-# latitudes shown: the empty polar oceans are cut off so the countries are
-# drawn larger
-latitude_range <- c(-56, 80)
+# latitudes shown: the map is cropped to the land, without Antarctica, so the
+# countries are drawn larger
+latitude_range <- c(-56, 83.7)
 
-#' Meaning of the two colours of the countries without an alert
-#'
-#' First line of the caption of the global map, also shown under the map of
-#' the web page.
+# margin around the land, in pixels of the image as shown in the campaign
+land_margin <- 6
+
+#' Chip of the countries that are not monitored, for the legend
 #'
 #' @export
-grey_note <- paste(
-  "Light grey: no signal (forecast not unusual, low skill or off season).",
-  "White: not monitored."
+not_monitored_chip <- list(
+  label = palette_seas5_anomaly$not_monitored_label,
+  fill = palette_seas5_anomaly$not_monitored_fill,
+  border = hdx_signals_palette$map_boundary
 )
 
 #' Global map of the SEAS5 anomaly alerts of a campaign
@@ -147,17 +151,16 @@ world_y_limits <- function() {
 #' World map of the countries with a SEAS5 anomaly alert
 #'
 #' Draws all countries in the Equal Earth projection. Countries with an alert
-#' are filled by the average return period of the alert on the continuous
-#' scale of the country plot (`palette_seas5_anomaly$rp_fill_scale()`): orange
-#' when dry, blue when wet, darker when rarer. Monitored countries without an
-#' alert (forecast not unusual, low skill or off season) are light grey, and
-#' countries that are not monitored are white. A country has one alert per
-#' issuance, on the first trimester meeting the signal threshold, so later
-#' trimesters are not shown. When a country has alerts from several issuances,
-#' the latest is shown. An alerting country whose average return period is
-#' below the signal threshold is drawn at the threshold, so it does not look
-#' like a country without an alert. Antarctica and the polar oceans are left
-#' out.
+#' are filled by the class of the average return period of the alert, in the
+#' colours of the country plot (`palette_seas5_anomaly$rp_fill()`): orange
+#' when dry, blue when wet, darker when rarer, and the neutral colour when
+#' the average is below the signal threshold. Monitored countries without an
+#' alert (forecast not unusual, low skill or off season) take the same
+#' neutral colour, and countries that are not monitored are white. A
+#' country has one alert per issuance, on the first trimester meeting the
+#' signal threshold, so later trimesters are not shown. When a country has
+#' alerts from several issuances, the latest is shown. Antarctica and the
+#' polar oceans are left out.
 #'
 #' @param df_alerts Data frame of alerts, with `iso3`, `date`, `direction`,
 #'     `rp` and `lead`
@@ -174,58 +177,61 @@ seas5_anomaly_global_map <- function(df_alerts, sf_world, data_source, monitored
     dplyr$slice_max(date, by = iso3, with_ties = FALSE) |>
     dplyr$transmute(
       ISO3CD = iso3,
-      signed_rp = palette_seas5_anomaly$signed_rp(
-        direction, pmax(rp, alert_seas5_anomaly$seas5_rp_years)
-      )
+      fill = palette_seas5_anomaly$rp_fill(direction, rp)
     )
 
   sf_map <- world_projected(sf_world)
+  bbox <- sf$st_bbox(sf_map)
+  margin <- land_margin * (bbox[["xmax"]] - bbox[["xmin"]]) / map_pixels
+  one_pixel <- style_seas5_anomaly$px_line(0.5)
 
   gg$ggplot() +
     gg$geom_sf(
       data = sf_map,
-      fill = "white",
+      fill = palette_seas5_anomaly$not_monitored_fill,
       color = hdx_signals_palette$map_boundary,
-      linewidth = 0.1
+      linewidth = one_pixel
     ) +
     gg$geom_sf(
       data = dplyr$filter(sf_map, ISO3CD %in% monitored),
-      fill = palette_seas5_anomaly$no_signal_fill,
-      color = hdx_signals_palette$map_boundary,
-      linewidth = 0.1
+      fill = palette_seas5_anomaly$neutral_fill,
+      color = "white",
+      linewidth = one_pixel
     ) +
     gg$geom_sf(
       data = dplyr$inner_join(sf_map, df_alerting, by = "ISO3CD"),
-      mapping = gg$aes(fill = signed_rp),
+      mapping = gg$aes(fill = fill),
       color = "white",
-      linewidth = 0.1
+      linewidth = one_pixel
     ) +
-    palette_seas5_anomaly$rp_fill_scale(bar_width = 3) +
-    gg$coord_sf(crs = equal_earth, datum = NA, ylim = world_y_limits(), expand = FALSE) +
+    gg$scale_fill_identity() +
+    gg$guides(
+      custom = style_seas5_anomaly$legend_guide(extras = list(not_monitored_chip))
+    ) +
+    gg$coord_sf(
+      crs = equal_earth,
+      datum = NA,
+      xlim = c(bbox[["xmin"]], bbox[["xmax"]]) + c(-margin, margin),
+      ylim = world_y_limits() + c(-margin, margin),
+      expand = FALSE
+    ) +
     gg$labs(
-      x = "",
-      y = "",
+      x = paste0(
+        "Data source: ", data_source, "; Boundaries - UN Geodata\n",
+        "Forecast issued ", format(max(df_alerts$date), "%B %Y"),
+        ", created ", formatters$format_date(Sys.Date())
+      ),
+      y = NULL,
       title = paste0(
         "Countries with an unusual seasonal\nrainfall forecast, ",
         forecast_window(df_alerts)
       ),
-      caption = paste0(
-        grey_note, "\n",
-        "Data source: ", data_source, "; Boundaries - UN Geodata\n",
-        "Forecast issued ", format(max(df_alerts$date), "%B %Y"),
-        ", created ", formatters$format_date(Sys.Date()), "\n",
-        "The boundaries and names shown and the designations used on this map\n",
-        "do not imply official endorsement or acceptance by the United Nations."
+      caption = paste(
+        "The boundaries and names shown and the designations used on this map",
+        "do not imply official endorsement or acceptance by the United Nations.",
+        sep = "\n"
       )
     ) +
     map_theme$map_theme(iso3 = NULL, use_map_settings = FALSE) +
-    gg$theme(
-      legend.position = "bottom",
-      legend.direction = "horizontal",
-      legend.justification = "left",
-      # room for the first label of the colour bar, which is centred on its end
-      legend.margin = gg$margin(l = 0.25, unit = "in"),
-      plot.title = gg$element_text(margin = gg$margin(b = 0.08, unit = "in")),
-      plot.caption = gg$element_text(size = palette_seas5_anomaly$caption_text_size)
-    )
+    style_seas5_anomaly$theme_seas5(disclaimer = TRUE)
 }

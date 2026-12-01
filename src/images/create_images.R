@@ -98,7 +98,7 @@ create_image <- function(
   # of the image and we don't want to stop the whole process for those error
   options(warn = 1)
 
-  p <- image_fn(df_wrangled, df_raw, title, date)
+  p <- image_fn(df_wrangled, df_raw, wrap_title(title), date)
   # allow `image_fn` to return NA if some maps can fail to generate without error
   if (is.null(p)) {
     return(
@@ -139,6 +139,25 @@ create_image <- function(
   }
 }
 
+
+# characters of the title that fit on a line of the image
+title_width <- 48
+
+#' Wrap a title to the width of the image
+#'
+#' Titles are drawn at a fixed size, so one longer than the image is wide is
+#' wrapped onto several lines. A title that already has line breaks is left
+#' as it is.
+#'
+#' @param title Title of the image
+#'
+#' @returns Title with line breaks
+wrap_title <- function(title) {
+  if (grepl("\n", title, fixed = TRUE)) {
+    return(title)
+  }
+  paste(strwrap(title, width = title_width), collapse = "\n")
+}
 
 #' Generate errors upon image creation but still create data frame
 create_image_poss <- purrr$possibly(create_image, data.frame(id = "ERROR", url = "ERROR"), quiet = FALSE)

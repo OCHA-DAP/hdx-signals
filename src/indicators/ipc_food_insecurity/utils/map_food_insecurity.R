@@ -9,6 +9,7 @@ box::use(
 
 box::use(
   src/images/create_images,
+  src/images/pixels,
   src/images/plots/caption,
   src/images/maps/sf_adm0,
   src/images/maps/geom_cities,
@@ -140,7 +141,7 @@ food_insecurity_map <- function(df_wrangled, df_raw, title, date) {
       gg$geom_sf_text(
         data = poly_labels,
         gg$aes(label = poly_label),
-        size = 3,
+        size = pixels$px_text(12),
         fun.geometry = \(x) {
           suppressWarnings( # suppress warnings
             sf$st_point_on_surface(sf$st_zm(x))
@@ -186,14 +187,12 @@ food_insecurity_map <- function(df_wrangled, df_raw, title, date) {
       crs = "OGC:CRS84"
     ) +
     gg$labs(
-      x = "",
-      y = "",
       fill = "Area phase",
       shape = "Settlement",
       title = title,
-      subtitle = subtitle,
-      caption = caption
+      subtitle = subtitle
     ) +
+    map_theme$footer_labs(caption) +
     map_theme$map_theme(
       iso3 = iso3,
       use_map_settings = TRUE,
