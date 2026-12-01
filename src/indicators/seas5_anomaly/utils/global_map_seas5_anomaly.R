@@ -34,6 +34,17 @@ map_height <- 4.7
 # drawn larger
 latitude_range <- c(-56, 80)
 
+#' Meaning of the two colours of the countries without an alert
+#'
+#' First line of the caption of the global map, also shown under the map of
+#' the web page.
+#'
+#' @export
+grey_note <- paste(
+  "Light grey: no signal (forecast not unusual, low skill or off season).",
+  "White: not monitored."
+)
+
 #' Global map of the SEAS5 anomaly alerts of a campaign
 #'
 #' Creates the image shown once per campaign, above the list of locations: a
@@ -199,8 +210,7 @@ seas5_anomaly_global_map <- function(df_alerts, sf_world, data_source, monitored
         forecast_window(df_alerts)
       ),
       caption = paste0(
-        "Light grey: no signal (forecast not unusual, low skill or off season). ",
-        "White: not monitored.\n",
+        grey_note, "\n",
         "Data source: ", data_source, "; Boundaries - UN Geodata\n",
         "Forecast issued ", format(max(df_alerts$date), "%B %Y"),
         ", created ", formatters$format_date(Sys.Date()), "\n",
@@ -215,6 +225,7 @@ seas5_anomaly_global_map <- function(df_alerts, sf_world, data_source, monitored
       legend.justification = "left",
       # room for the first label of the colour bar, which is centred on its end
       legend.margin = gg$margin(l = 0.25, unit = "in"),
-      plot.title = gg$element_text(margin = gg$margin(b = 0.08, unit = "in"))
+      plot.title = gg$element_text(margin = gg$margin(b = 0.08, unit = "in")),
+      plot.caption = gg$element_text(size = palette_seas5_anomaly$caption_text_size)
     )
 }

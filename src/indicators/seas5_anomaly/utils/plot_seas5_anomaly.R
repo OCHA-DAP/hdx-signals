@@ -236,7 +236,9 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
       linetype = "dashed",
       linewidth = 0.3
     ) +
-    gg$geom_vline(xintercept = date, linewidth = 0.4) +
+    gg$geom_vline(
+      xintercept = date, linewidth = 0.4, colour = hdx_signals_palette$text_muted
+    ) +
     gg$annotate(
       "text",
       x = date,
@@ -307,6 +309,7 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
       panel.grid.major.x = gg$element_blank(),
       panel.grid.major.y = gg$element_blank(),
       plot.subtitle = gg$element_text(size = 10),
+      plot.caption = gg$element_text(size = palette_seas5_anomaly$caption_text_size),
       legend.position = "top",
       legend.justification = "left",
       legend.margin = gg$margin(b = 0),

@@ -25,22 +25,22 @@ rp_breaks <- c(alert_seas5_anomaly$seas5_rp_years, 10, 20, Inf)
 #' @rdname rp_breaks
 #' @export
 rp_labels <- c(
-  paste("between", rp_breaks[1], "and", rp_breaks[2]),
-  paste("between", rp_breaks[2], "and", rp_breaks[3]),
-  paste("above", rp_breaks[3])
+  paste("Between", rp_breaks[1], "and", rp_breaks[2]),
+  paste("Between", rp_breaks[2], "and", rp_breaks[3]),
+  paste("Above", rp_breaks[3])
 )
 
 #' @rdname rp_breaks
 #' @export
-below_threshold_label <- paste("below", rp_breaks[1])
+below_threshold_label <- paste("Below", rp_breaks[1])
 
 #' @rdname rp_breaks
 #' @export
-off_season_label <- "off season"
+off_season_label <- "Off season"
 
 #' @rdname rp_breaks
 #' @export
-low_skill_label <- "low skill"
+low_skill_label <- "Low skill"
 
 #' @rdname rp_breaks
 #' @export
@@ -51,6 +51,13 @@ class_levels <- c(
 #' @rdname rp_breaks
 #' @export
 legend_title <- "Return period (years)"
+
+# Size of the caption in points on a 6 inch wide canvas, the same in the
+# country plot, the country map and the global map. Narrower canvases scale it
+# down with their width, as they are shown at the same width in the campaign.
+#' @rdname rp_breaks
+#' @export
+caption_text_size <- 8
 
 #' @rdname rp_breaks
 #' @export
@@ -136,7 +143,7 @@ rp_fill_scale <- function(bar_width = 2.6, text_size = 8) {
     breaks = c(-rev(rp_scale_breaks), rp_scale_breaks),
     labels = \(x) {
       dplyr$case_when(
-        x == -rp_scale_limit ~ paste0("dry ", rp_scale_limit, "+"),
+        x == -rp_scale_limit ~ paste0("Dry ", rp_scale_limit, "+"),
         x == rp_scale_limit ~ paste0(rp_scale_limit, "+ wet"),
         .default = as.character(abs(x))
       )

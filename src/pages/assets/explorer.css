@@ -27,6 +27,11 @@
   display: block;
   width: 100%;
   height: auto;
+  margin-top: 28px;
+}
+
+.mceText h1 {
+  margin-bottom: 20px;
 }
 
 .explorer-map path {
@@ -63,18 +68,4 @@
   justify-content: space-between;
   max-width: 320px;
   margin: 2px 0 8px;
-}
-
-.explorer-swatch {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin: 0 6px 0 0;
-  border: 1px solid #c4d0d1;
-  vertical-align: middle;
-}
-
-.explorer-swatches > span {
-  display: inline-block;
-  margin-right: 16px;
 }

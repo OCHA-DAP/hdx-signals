@@ -84,7 +84,13 @@
 
     document.getElementById("explorer-heading").textContent =
       "Signals of the " + issuance.label + " forecast";
-    history.replaceState(null, "", "?issuance=" + issuance.id);
+    // browsers refuse this for a page opened from a local file; the page works
+    // the same, only the address does not follow the menu
+    try {
+      history.replaceState(null, "", "?issuance=" + issuance.id);
+    } catch (error) {
+      console.info("Address not updated: " + error.message);
+    }
   }
 
   data.issuances.forEach(function (issuance) {

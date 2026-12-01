@@ -92,19 +92,28 @@ test_that("a front page plus one page per location and issuance", {
   )
   expect_true(all(file.exists(files)))
 
-  # nothing left for Mailchimp to fill in
+  # nothing left for Mailchimp to fill in, and no link to an email
   htmls <- vapply(files, read_page, character(1))
   expect_false(any(grepl("*|", htmls, fixed = TRUE)))
+  expect_false(any(grepl("View this email", htmls, fixed = TRUE)))
+  # the banner under the removed row is still there
+  expect_true(all(grepl("https://example.org/banner.png", htmls, fixed = TRUE)))
 })
 
-test_that("a location page shows that location only and links back", {
+test_that("a location page shows that location only and links back twice", {
   dir <- local_tempdir()
   html <- read_page(build_site(dir)[2])
 
   expect_match(html, "Location ETH", fixed = TRUE)
   expect_match(html, "Long summary", fixed = TRUE)
   expect_no_match(html, "Location FRA", fixed = TRUE)
-  expect_match(html, "<a href='../../?issuance=2026-11'>All locations", fixed = TRUE)
+  back_link <- "<a href='../../?issuance=2026-11'>Back to all countries</a>"
+  positions <- gregexpr(back_link, html, fixed = TRUE)[[1]]
+  expect_length(positions, 2)
+  # one above the signal and one at the bottom, after the closing text
+  closing_text <- regexpr("Signals represent", html, fixed = TRUE)
+  expect_lt(positions[1], regexpr("Long summary", html, fixed = TRUE))
+  expect_gt(positions[2], closing_text)
 })
 
 test_that("the front page embeds the issuances, map and menus", {

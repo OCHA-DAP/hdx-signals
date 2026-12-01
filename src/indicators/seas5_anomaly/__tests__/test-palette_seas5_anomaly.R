@@ -3,17 +3,17 @@ box::use(src/indicators/seas5_anomaly/utils/palette_seas5_anomaly)
 test_that("return period labels are written in words", {
   expect_equal(
     palette_seas5_anomaly$rp_labels,
-    c("between 5 and 10", "between 10 and 20", "above 20")
+    c("Between 5 and 10", "Between 10 and 20", "Above 20")
   )
-  expect_equal(palette_seas5_anomaly$below_threshold_label, "below 5")
+  expect_equal(palette_seas5_anomaly$below_threshold_label, "Below 5")
 })
 
 test_that("legend classes run from the lowest return period", {
   expect_equal(
     palette_seas5_anomaly$class_levels,
     c(
-      "below 5", "between 5 and 10", "between 10 and 20", "above 20",
-      "off season", "low skill"
+      "Below 5", "Between 5 and 10", "Between 10 and 20", "Above 20",
+      "Off season", "Low skill"
     )
   )
 })
@@ -27,8 +27,8 @@ test_that("units are classed by season, return period and skill", {
   expect_equal(
     as.character(classes),
     c(
-      "above 20", "between 10 and 20", "between 5 and 10", "below 5",
-      "below 5", "low skill", "off season", "low skill"
+      "Above 20", "Between 10 and 20", "Between 5 and 10", "Below 5",
+      "Below 5", "Low skill", "Off season", "Low skill"
     )
   )
   expect_equal(levels(classes), palette_seas5_anomaly$class_levels)
@@ -37,7 +37,7 @@ test_that("units are classed by season, return period and skill", {
 test_that("a missing season flag counts as off season", {
   expect_equal(
     as.character(palette_seas5_anomaly$unit_class(10, 0.5, NA)),
-    "off season"
+    "Off season"
   )
 })
 

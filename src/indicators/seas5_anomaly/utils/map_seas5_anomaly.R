@@ -35,7 +35,8 @@ class_patterns <- stats$setNames(
 
 # Legend text in points on the widest, 6 inch, canvas, as in the legend of the
 # country plot. Narrower canvases are shown at the same width in the campaign,
-# so their text is scaled down with the canvas to look the same size.
+# so their text is scaled down with the canvas to look the same size. The
+# caption is scaled the same way.
 legend_text_size <- 8
 legend_title_size <- 9
 legend_key_size <- 0.14
@@ -63,7 +64,7 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
     dplyr$mutate(
       # two lines so the title fits the narrower map canvases
       title = paste0(
-        "Admin units forecasting an unusually\n", direction, " ",
+        "Admin units forecasted as unusually\n", direction, " in the ",
         plot_seas5_anomaly$month_range(
           alert_seas5_anomaly$trimester_start(date, lead)
         ),
@@ -213,7 +214,10 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
       legend.title = gg$element_text(size = legend_title_size * legend_scale, hjust = 0),
       legend.text = gg$element_text(size = legend_text_size * legend_scale),
       legend.key.size = gg$unit(legend_key_size * legend_scale, "in"),
-      legend.margin = gg$margin()
+      legend.margin = gg$margin(),
+      plot.caption = gg$element_text(
+        size = palette_seas5_anomaly$caption_text_size * legend_scale
+      )
     )
 
   # wide countries get a horizontal legend under the map: one row with the

@@ -19,7 +19,7 @@ svg_digits <- 1
 
 # return periods at which the colour bar of the legend is sampled and labelled
 legend_stops <- seq(-30, 30, by = 0.5)
-legend_labels <- c("dry 30+", "20", "10", "5", "5", "10", "20", "30+ wet")
+legend_labels <- c("Dry 30+", "20", "10", "5", "5", "10", "20", "30+ wet")
 
 #' Front page of the seasonal rainfall forecast site
 #'
@@ -168,13 +168,15 @@ world_svg <- function(sf_world) {
   )
 }
 
-#' Legend of the map: colour bar of the return period and the two greys
+#' Legend of the map
+#'
+#' Colour bar of the return period and, as text, the meaning of light grey and
+#' white, worded as in the caption of the global map of the campaign.
 #'
 #' @returns HTML string
 legend_html <- function() {
   fill_scale <- palette_seas5_anomaly$rp_fill_scale()
   stops <- paste(fill_scale$map(legend_stops), collapse = ", ")
-  no_signal_fill <- palette_seas5_anomaly$no_signal_fill
   labels <- paste0("<span>", legend_labels, "</span>", collapse = "")
   glue$glue(
     '
@@ -182,11 +184,7 @@ legend_html <- function() {
     <div>{palette_seas5_anomaly$legend_title}</div>
     <div class="explorer-bar" style="background:linear-gradient(to right, {stops})"></div>
     <div class="explorer-bar-labels">{labels}</div>
-    <div class="explorer-swatches">
-        <span><span class="explorer-swatch" style="background:{no_signal_fill}"></span>
-            No signal: forecast not unusual, low skill or off season</span>
-        <span><span class="explorer-swatch" style="background:#FFFFFF"></span>Not monitored</span>
-    </div>
+    <div>{global_map_seas5_anomaly$grey_note}</div>
 </div>
     '
   )

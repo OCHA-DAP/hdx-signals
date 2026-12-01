@@ -19,6 +19,13 @@ box::use(
 
 seas5_anomaly <- "seas5_anomaly"
 
+# row of the email template linking to the web version of the email, which
+# has no place on a web page
+email_header_row <- "(?m)^.*View this email in your browser.*\n"
+
+# text of the links from a location page back to the front page
+back_link_text <- "Back to all countries"
+
 # direction of a signal as written in its plot title, used when the alert
 # cannot be recomputed from the forecast data
 title_direction <- "^Unusually (dry|wet) .*$"
@@ -74,7 +81,7 @@ build_pages <- function(df_signals, df_ind, df_alerts, sf_world, monitored, dir)
 
   htmls <- c(
     explorer$explorer_body(campaign_details$title, df_locations, sf_world, monitored) |>
-      site_template(campaign_details, ""),
+      site_template(campaign_details, "index.html"),
     purrr$map_chr(
       split(df_locations, seq_len(nrow(df_locations))),
       \(df) location_html(campaign_details, df)
@@ -90,8 +97,9 @@ build_pages <- function(df_signals, df_ind, df_alerts, sf_world, monitored, dir)
 
 #' HTML of the page of a location and issuance
 #'
-#' Same body as the campaign, with that location only, under a link back to
-#' the front page opened on the issuance.
+#' Same body as the campaign, with that location only, between two links
+#' back to the front page opened on the issuance: one at the top and one at
+#' the bottom of the page.
 #'
 #' @param campaign_details List with the `title` and `banner_url` of the indicator
 #' @param df_location Single-row data frame with the signal of the location
@@ -102,38 +110,40 @@ location_html <- function(campaign_details, df_location) {
   front_page <- paste0(
     "../../?issuance=", page_seas5_anomaly$issuance_id(df_location$date)
   )
+  back_link <- text_block$add_text(
+    text = glue$glue("<a href='{front_page}'>{back_link_text}</a>")
+  )
   paste0(
-    text_block$add_text(
-      text = glue$glue(
-        "<a href='{front_page}'>All locations with a signal in the ",
-        "{format(df_location$date, '%B %Y')} forecast</a>"
-      )
-    ),
+    back_link,
     email_body$create_body(
       campaign_details = campaign_details,
       df_campaign_content = df_location
-    )
+    ),
+    back_link
   ) |>
     site_template(campaign_details, df_location$path)
 }
 
 #' Wrap a body in the HDX Signals template, for the web
 #'
-#' Uses the email template, with the Mailchimp merge tags replaced or removed
-#' as nothing would fill them in outside of Mailchimp.
+#' Uses the email template, without the row linking to the web version of the
+#' email and with the Mailchimp merge tags replaced or removed, as nothing
+#' would fill them in outside of Mailchimp.
 #'
 #' @param body HTML body
 #' @param campaign_details List with the `title` and `banner_url` of the indicator
-#' @param path Path of the page within the site, for its own link
+#' @param path Path of the page within the site, to name it in errors
 #'
 #' @returns HTML string
 site_template <- function(body, campaign_details, path) {
   html <- create_template$create_template(
     body = body,
     banner_url = campaign_details$banner_url,
-    archive_url = paste(page_seas5_anomaly$pages_url, path, sep = "/")
+    archive_url = ""
   ) |>
     sub(pattern = "*|MC:SUBJECT|*", replacement = campaign_details$title, fixed = TRUE)
+
+  html <- sub(email_header_row, "", html, perl = TRUE)
 
   html <- gsub("<!--\\*\\|IF:MC_PREVIEW_TEXT\\|\\*-->.*?<!--\\*\\|END:IF\\|\\*-->", "", html)
   html <- sub("This email was sent to .*?unsubscribe</a>\\.", "", html)
