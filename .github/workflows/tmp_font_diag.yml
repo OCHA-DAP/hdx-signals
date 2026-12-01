@@ -29,7 +29,7 @@ jobs:
         run: |
           set +e
           : > summary.txt
-          for c in plain_png showtext_fontinfo showtext_dpi300 showtext_dpi96 showtext_builtin_font showtext_pdf real_theme latest_showtext_dpi300 ragg_systemfonts; do
+          for c in showtext_fontinfo showtext_dpi300 showtext_dpi96 showtext_builtin_font real_theme; do
             echo "::group::case $c"
             Rscript .github/font-diag/diag.R "$c" > "log_$c.txt" 2>&1
             status=$?
