@@ -1,4 +1,7 @@
 # Changes
+## 0.6.3.3 (1 December 2026)
+- Fixed plot and map text rendering on Ubuntu 26.04, the cause of the missing signals between 19 October and 30 November. `showtext` 0.9-7 cannot render glyph bitmaps with FreeType 2.14.2, which ships with Ubuntu 26.04: every text label raised `freetype: error code 98` and R then segfaulted. `showtext` is now pinned at 0.9-8 in `renv.lock`, which includes the upstream fix. Checked on both `ubuntu-24.04` and `ubuntu-26.04` runners with `theme_signals()`.
+- The `monitor_*.yaml` workflows run on `ubuntu-latest` again; the `ubuntu-24.04` pin from 0.6.3.1 is no longer needed.
 ## 0.6.3.2 (30 November 2026)
 - Fixed workflows reporting success when R crashes. The `nick-fields/retry` action only treats a positive exit code as a failure; when R segfaults it is killed by a signal, which Node reports as a `null` exit code, so the step passed without a retry. This hid the font rendering crash fixed in 0.6.3.1 for six weeks. The `Rscript` command in all `monitor_*.yaml` workflows and in `triage_signals.yaml` now ends with `|| exit 1`, so bash turns a signal death into exit code 1 and the step retries, then fails.
 ## 0.6.3.1 (30 November 2026)
