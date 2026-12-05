@@ -23,6 +23,11 @@ seas5_min_lead <- 0L
 #' @export
 seas5_min_units <- 3L
 
+# First issuance that can alert. The history file goes back much further, and
+# a first run (`HS_FIRST_RUN`) would otherwise create signals for all of it.
+#' @export
+seas5_first_issuance <- as.Date("2026-01-01")
+
 #' Format a return period for labels and text
 #'
 #' @param rp Return period in years
@@ -178,6 +183,9 @@ monthly_signals <- function(df_wrangled) {
 #' `trimester`, `season_year`, `lead`, unit counts, average return period `rp`
 #' and `few_units` are carried alongside the required alert columns.
 #'
+#' Issuances before `seas5_first_issuance` do not alert, so a first run over
+#' the full history only creates signals from that issuance on.
+#'
 #' @param df_wrangled Wrangled data frame
 #'
 #' @returns Alerts dataset
@@ -185,6 +193,7 @@ monthly_signals <- function(df_wrangled) {
 #' @export
 alert <- function(df_wrangled) {
   df_wrangled |>
+    dplyr$filter(date >= seas5_first_issuance) |>
     monthly_signals() |>
     dplyr$transmute(
       iso3,

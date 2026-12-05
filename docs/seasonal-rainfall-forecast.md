@@ -6,7 +6,7 @@ Signals are sent when the seasonal forecast points to an unusually dry or unusua
 
 The data comes from the [ECMWF SEAS5 seasonal forecasts](https://cds.climate.copernicus.eu/datasets/seasonal-original-single-levels), which provide monthly precipitation forecasts up to seven months ahead. Forecasts are compared against the ERA5 reanalysis, which supplies the historical record from 1981 onward. Both are aggregated to first-level administrative boundaries (admin 1) using Common Operational Dataset (COD) boundaries.
 
-A new SEAS5 forecast is issued every month. HDX Signals checks for a new issuance in the first days of each month.
+A new SEAS5 forecast is issued every month. HDX Signals checks for a new issuance in the first days of each month. Signals start with the January 2026 issuance: earlier forecasts are not turned into signals.
 
 ## How signals are detected
 

@@ -40,10 +40,13 @@
     link.setAttribute("aria-label", location.name + ": " + location.headline);
   }
 
+  // shown before the first signals are approved: map without signals
+  var noIssuance = { id: "", label: "", locations: [] };
+
   function show(issuanceId) {
     var issuance = data.issuances.filter(function (item) {
       return item.id === issuanceId;
-    })[0] || data.issuances[0];
+    })[0] || data.issuances[0] || noIssuance;
     var byIso3 = {};
     issuance.locations.forEach(function (location) {
       byIso3[location.iso3] = location;
@@ -83,7 +86,12 @@
     });
 
     document.getElementById("explorer-heading").textContent =
-      "Signals of the " + issuance.label + " forecast";
+      issuance === noIssuance
+        ? "No signals published yet"
+        : "Signals of the " + issuance.label + " forecast";
+    if (issuance === noIssuance) {
+      return;
+    }
     // browsers refuse this for a page opened from a local file; the page works
     // the same, only the address does not follow the menu
     try {

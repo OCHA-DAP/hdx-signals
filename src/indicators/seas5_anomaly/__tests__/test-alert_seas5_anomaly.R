@@ -77,6 +77,14 @@ test_that("alerts of different months are not spaced out", {
   expect_equal(alerts$direction, c("dry", "wet"))
 })
 
+test_that("issuances before 2026 do not alert", {
+  df <- rbind(
+    make_unit("ETH", "2025-12-01", "DJF", 2025, 0),
+    make_unit("ETH", "2026-01-01", "JFM", 2026, 0)
+  )
+  expect_equal(alert(df)$date, as.Date("2026-01-01"))
+})
+
 test_that("a tie on lead and share goes to the dry signal", {
   df <- make_unit("ETH", "2026-07-01", "JAS", 2026, 0, dry_rp = 10, wet_rp = 10)
   expect_equal(alert(df)$direction, "dry")
