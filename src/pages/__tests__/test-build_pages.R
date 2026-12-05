@@ -152,6 +152,7 @@ test_that("the front page embeds the issuances, map and menus", {
   # the legend has the seven classes and the chip of the other countries
   expect_length(gregexpr('class="explorer-chip"', html, fixed = TRUE)[[1]], 7)
   expect_match(html, "Not monitored", fixed = TRUE)
+  expect_match(html, "Under 5 or<br>no signal", fixed = TRUE)
   expect_equal(toupper(data$fills$noSignal), "#D8E0E1")
   expect_equal(toupper(data$fills$notMonitored), "#FFFFFF")
 

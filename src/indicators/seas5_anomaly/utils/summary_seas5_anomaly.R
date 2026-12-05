@@ -133,14 +133,15 @@ summary_rp <- function(rp) {
   )
 }
 
-#' Abbreviated months spanned by a trimester, e.g. `"Nov-Jan"`
+#' Abbreviated months and years spanned by a trimester, e.g.
+#' `"Nov 2026-Jan 2027"`, as in the titles of the images
 #'
 #' @param date Date of the issuance
 #' @param lead Months between the issuance and the start of the trimester
 #'
 #' @returns Character vector
 trimester_months <- function(date, lead) {
-  plot_seas5_anomaly$month_range(alert_seas5_anomaly$trimester_start(date, lead))
+  plot_seas5_anomaly$season_range(alert_seas5_anomaly$trimester_start(date, lead))
 }
 
 #' Input for the headline of an alert
@@ -234,7 +235,7 @@ alert_info <- function(alert, df_wrangled) {
         .default = "off season, not assessed"
       ),
       line = glue$glue(
-        "- {months} {season_year} ({status}): forecast {round(forecast_mm)} mm ",
+        "- {months} ({status}): forecast {round(forecast_mm)} mm ",
         "vs {round(hist_mean_mm)} mm historical average, {direction}, ",
         "return period {summary_rp(rp)} years."
       )
@@ -258,7 +259,7 @@ alert_info <- function(alert, df_wrangled) {
     glue$glue(
       "Signal: {alert$n_qualifying} of the {alert$n_units} admin units in ",
       "season with at least moderate forecast skill ({share}) forecast an ",
-      "unusually {alert$direction} {alert_months} {alert$season_year} rainy ",
+      "unusually {alert$direction} {alert_months} rainy ",
       "season, a 1-in-{rp_years}-year occurrence or rarer.",
       share = scales$label_percent(accuracy = 1)(alert$value),
       rp_years = alert_seas5_anomaly$seas5_rp_years,
@@ -272,8 +273,8 @@ alert_info <- function(alert, df_wrangled) {
     ),
     paste(trimester_lines, collapse = "\n"),
     glue$glue(
-      "Admin units with the strongest anomaly for {alert_months} ",
-      "{alert$season_year}, with return period: {units}.",
+      "Admin units with the strongest anomaly for {alert_months}, ",
+      "with return period: {units}.",
       units = unit_line,
       alert_months = trimester_months(alert$date, alert$lead)
     ),

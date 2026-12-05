@@ -35,6 +35,12 @@ rp_labels <- c(
 #' @export
 below_threshold_label <- paste("Under", rp_breaks[1])
 
+# Label of the class below the threshold on the global map, where its colour
+# is also the one of the monitored countries without a signal
+#' @rdname rp_breaks
+#' @export
+neutral_map_label <- paste0(below_threshold_label, " or\nno signal")
+
 #' @rdname rp_breaks
 #' @export
 off_season_label <- "Off season"
@@ -76,12 +82,6 @@ direction_palettes <- list(
 #' @rdname rp_breaks
 #' @export
 neutral_fill <- hdx_signals_palette$hairline
-
-# Lighter fills of the country plot for trimesters at or above the return
-# period threshold that miss the share of admin units needed to alert
-#' @rdname rp_breaks
-#' @export
-faded_fills <- c(dry = "#EED2AA", wet = "#A3C0EF")
 
 # Fills on which labels are white; labels are `text_data` on all others
 #' @rdname rp_breaks

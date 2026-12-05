@@ -102,7 +102,7 @@ df <- dplyr$bind_rows(
     mc_folder = "HDX Signals - SEAS5 Anomaly",
     indicator_subject = "Unusual seasonal rainfall forecast",
     static_segment = 7393360,
-    banner_url = "https://mcusercontent.com/ea3f905d50ea939780139789d/images/4fd42546-f9db-cd0f-1a20-6c00283aadf3.png", #nolint
+    banner_url = "https://mcusercontent.com/ea3f905d50ea939780139789d/images/074362c6-72b6-7f12-8a5b-66782f495a39.png", #nolint
     data_source = "Seasonal rainfall forecast - ECMWF SEAS5"
   )
 )

@@ -206,7 +206,10 @@ seas5_anomaly_global_map <- function(df_alerts, sf_world, data_source, monitored
     ) +
     gg$scale_fill_identity() +
     gg$guides(
-      custom = style_seas5_anomaly$legend_guide(extras = list(not_monitored_chip))
+      custom = style_seas5_anomaly$legend_guide(
+        extras = list(not_monitored_chip),
+        neutral_label = palette_seas5_anomaly$neutral_map_label
+      )
     ) +
     gg$coord_sf(
       crs = equal_earth,

@@ -66,10 +66,10 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
       # two lines so the title fits the narrower map canvases
       title = paste0(
         "Admin units forecasted as unusually\n", direction, " in the ",
-        plot_seas5_anomaly$month_range(
+        plot_seas5_anomaly$season_range(
           alert_seas5_anomaly$trimester_start(date, lead)
         ),
-        " ", season_year, " season"
+        " season"
       )
     )
 

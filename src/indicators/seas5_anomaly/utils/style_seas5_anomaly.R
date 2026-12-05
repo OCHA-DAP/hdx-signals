@@ -1,6 +1,7 @@
 box::use(
   gg = ggplot2,
-  grid
+  grid,
+  tools
 )
 
 box::use(
@@ -110,19 +111,26 @@ theme_seas5 <- function(scale = 1, disclaimer = FALSE) {
 #' them. With both directions the row runs from the rarest dry class to the
 #' rarest wet class, with the class below the threshold in the middle and
 #' "Dry" and "Wet" at its ends; with one direction it runs from the class
-#' below the threshold to the rarest class. Extra chips, such as off season
-#' or low skill, follow after a gap, outlined.
+#' below the threshold to the rarest class, followed by "Dry" or "Wet".
+#' Extra chips, such as off season or low skill, follow after a gap,
+#' outlined.
 #'
 #' @param direction Direction of the classes, `"dry"` or `"wet"`, or `NULL`
 #'     for both
 #' @param extras List of extra chips, each a list with a `label`, a `fill`, a
 #'     `border` colour and optionally `hatch = TRUE`
+#' @param neutral_label Label of the class below the threshold, when it is
+#'     not the usual one. It may have several lines.
 #' @param scale Width of the canvas over 6 inches
 #'
 #' @returns ggplot2 guide, to pass to `ggplot2::guides(custom = )`
 #'
 #' @export
-legend_guide <- function(direction = NULL, extras = list(), scale = 1) {
+legend_guide <- function(
+    direction = NULL,
+    extras = list(),
+    scale = 1,
+    neutral_label = palette_seas5_anomaly$below_threshold_label) {
   both <- is.null(direction)
   fills <- if (both) {
     c(
@@ -132,6 +140,8 @@ legend_guide <- function(direction = NULL, extras = list(), scale = 1) {
   } else {
     palette_seas5_anomaly$class_fills(direction)
   }
+  labels <- names(fills)
+  labels[labels == palette_seas5_anomaly$below_threshold_label] <- neutral_label
 
   inches <- \(pixels) grid$unit(px(pixels, scale), "in")
   text <- \(label, x, y, hjust, vjust, family = "Roboto") {
@@ -140,15 +150,17 @@ legend_guide <- function(direction = NULL, extras = list(), scale = 1) {
       gp = grid$gpar(
         fontfamily = family,
         fontsize = px_pt(legend_text_px, scale),
+        lineheight = 1,
         col = palette_seas5_anomaly$text_label
       )
     )
   }
 
   # y runs up from the bottom of the legend: labels, chips, then the title
-  label_height <- legend_text_px * 1.2
+  line_height <- legend_text_px * font_line
+  label_height <- line_height * max(lengths(strsplit(labels, "\n", fixed = TRUE)))
   chips_y <- label_height + label_gap
-  height <- chips_y + chip_height + title_gap + label_height
+  height <- chips_y + chip_height + title_gap + line_height
   chips_x <- if (both) end_label_width + end_label_gap else 0
   chips_end <- chips_x + chip_width * length(fills)
   chip_starts <- chips_x + chip_width * (seq_along(fills) - 1)
@@ -161,16 +173,17 @@ legend_guide <- function(direction = NULL, extras = list(), scale = 1) {
       just = c("left", "bottom"),
       gp = grid$gpar(fill = unname(fills), col = NA)
     ),
-    text(names(fills), chip_starts + chip_width / 2, label_height, 0.5, 1)
+    text(labels, chip_starts + chip_width / 2, label_height, 0.5, 1)
   )
-  if (both) {
-    chips_middle <- chips_y + chip_height / 2
-    grobs <- c(grobs, list(
-      text("Dry", 0, chips_middle, 0, 0.5, medium_family),
-      text("Wet", chips_end + end_label_gap, chips_middle, 0, 0.5, medium_family)
-    ))
-    chips_end <- chips_end + end_label_gap + end_label_width
-  }
+  # the direction is named level with the chips: both at the ends of the
+  # row, or the only one after its rarest class
+  chips_middle <- chips_y + chip_height / 2
+  end_label <- if (both) "Wet" else tools$toTitleCase(direction)
+  grobs <- c(grobs, list(
+    if (both) text("Dry", 0, chips_middle, 0, 0.5, medium_family),
+    text(end_label, chips_end + end_label_gap, chips_middle, 0, 0.5, medium_family)
+  ))
+  chips_end <- chips_end + end_label_gap + end_label_width
 
   x <- chips_end + extra_gap[[if (both) "both" else "single"]]
   for (extra in extras) {

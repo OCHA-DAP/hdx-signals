@@ -11,10 +11,10 @@ test_that("season_months spells the trimester out, also across the year end", {
   )
 })
 
-test_that("trimester_months abbreviates the months of every trimester alike", {
+test_that("trimester_months gives both years when the trimester spans two", {
   expect_equal(
     impl$trimester_months(as.Date("2026-11-01"), 0:2),
-    c("Nov–Jan", "Dec–Feb", "Jan–Mar")
+    c("Nov 2026–Jan 2027", "Dec 2026–Feb 2027", "Jan–Mar 2027")
   )
 })
 

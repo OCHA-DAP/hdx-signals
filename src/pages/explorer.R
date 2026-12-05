@@ -174,8 +174,15 @@ legend_html <- function() {
     rev(palette_seas5_anomaly$class_fills("dry")),
     palette_seas5_anomaly$class_fills("wet")[-1]
   )
+  # as on the global map, the neutral colour is also the one of the monitored
+  # countries without a signal
+  labels <- names(fills)
+  labels[labels == palette_seas5_anomaly$below_threshold_label] <- gsub(
+    "\n", "<br>", palette_seas5_anomaly$neutral_map_label,
+    fixed = TRUE
+  )
   chips <- glue$glue(
-    '<span class="explorer-chip"><i style="background:{fills}"></i>{names(fills)}</span>'
+    '<span class="explorer-chip"><i style="background:{fills}"></i>{labels}</span>'
   )
   not_monitored <- global_map_seas5_anomaly$not_monitored_chip
   glue$glue(

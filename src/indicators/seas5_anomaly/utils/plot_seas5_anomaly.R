@@ -15,10 +15,8 @@ box::use(
 # Trimesters are bars on a calendar axis, one row per trimester in lead order.
 # Bars are filled by the class of the average return period of the anomaly
 # (`palette_seas5_anomaly$rp_fill()`): orange for dry, blue for wet, neutral
-# below the signal threshold, and a lighter fill when the return period
-# reaches the threshold but too few admin units do for the trimester to
-# alert. The first alerting trimester, which the alert reports and the map
-# shows, is ringed and carries a note. Trimesters that are not assessed are
+# below the signal threshold. The first alerting trimester, which the alert
+# reports and the map shows, is ringed and carries a note. Trimesters that are not assessed are
 # empty dashed boxes, labelled as off season or as having no in-season
 # admin unit with acceptable skill.
 #
@@ -47,10 +45,6 @@ unassessed_labels <- c(
   off_season = "off season",
   low_skill = "no skilful admin unit in season"
 )
-faded_note <- paste(
-  "Faded bars: the average reaches the return period threshold, but fewer",
-  "than half of the admin units do."
-)
 en_dash <- "\u2013"
 
 #' Plot SEAS5 anomaly
@@ -69,7 +63,7 @@ plot <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
     dplyr$mutate(
       title = paste0(
         "Unusually ", direction, " ",
-        month_range(alert_seas5_anomaly$trimester_start(date, lead)), " ", season_year,
+        season_range(alert_seas5_anomaly$trimester_start(date, lead)),
         " season forecast"
       )
     )
@@ -94,15 +88,24 @@ plot <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
   )
 }
 
-#' Months spanned by a trimester, e.g. `"Aug-Oct"`
+#' Months and years spanned by a trimester
+#'
+#' The year is given once when the trimester lies within one year, e.g.
+#' `"Mar-May 2027"`, and for both ends otherwise, e.g. `"Nov 2026-Jan 2027"`.
 #'
 #' @param start First day of the trimester
 #'
 #' @returns Character vector
 #'
 #' @export
-month_range <- function(start) {
-  paste0(format(start, "%b"), en_dash, format(alert_seas5_anomaly$trimester_start(start, 2), "%b"))
+season_range <- function(start) {
+  end <- alert_seas5_anomaly$trimester_start(start, 2)
+  paste0(
+    format(start, "%b"),
+    dplyr$if_else(format(start, "%Y") == format(end, "%Y"), "", format(start, " %Y")),
+    en_dash,
+    format(end, "%b %Y")
+  )
 }
 
 #' Summarise the issuance to one row per trimester
@@ -181,8 +184,7 @@ summarise_trimesters <- function(df_wrangled) {
 #' the bottom, coloured by the class of the average return period of its
 #' anomaly over the assessed admin units and labelled with it. The first
 #' trimester in which the signal fires, the one the alert reports, is ringed
-#' and has a note pointing to the map. Trimesters reaching the return period
-#' threshold without alerting have a lighter fill, explained in the footer.
+#' and has a note pointing to the map.
 #' Trimesters not assessed are empty dashed boxes, labelled as off season or
 #' as having no in-season admin unit with acceptable skill. See
 #' `summarise_trimesters()` for the aggregation.
@@ -202,13 +204,7 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
       ymax = rev(seq_along(lead)),
       ymin = ymax - row_height,
       chosen = trimester == alert$trimester & season_year == alert$season_year,
-      faded = assessed & !alerting &
-        round(rp) >= alert_seas5_anomaly$seas5_rp_years,
-      fill = dplyr$if_else(
-        faded,
-        palette_seas5_anomaly$faded_fills[direction],
-        palette_seas5_anomaly$rp_fill(direction, rp)
-      ),
+      fill = palette_seas5_anomaly$rp_fill(direction, rp),
       label = dplyr$case_when(
         assessed ~ paste0("1-in-", round(rp), "-yr ", direction),
         in_season ~ unassessed_labels[["low_skill"]],
@@ -272,10 +268,6 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
       width = 85
     ),
     collapse = "\n"
-  )
-  footer_notes <- c(
-    if (any(df_bars$faded)) faded_note,
-    "Average return period over the in-season admin units with acceptable skill."
   )
   one_pixel <- style_seas5_anomaly$px_line(1)
 
@@ -390,7 +382,10 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
       caption = caption$caption(
         indicator_id = "seas5_anomaly",
         iso3 = unique(df_wrangled$iso3),
-        extra_caption = paste(footer_notes, collapse = "\n")
+        extra_caption = paste(
+          "Average return period over the in-season admin units with",
+          "acceptable skill."
+        )
       )
     ) +
     theme_signals$theme_signals() +
