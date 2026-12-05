@@ -8,6 +8,7 @@ box::use(
 
 box::use(
   src/email/mailchimp/campaigns,
+  src/indicators/seas5_anomaly/utils/page_seas5_anomaly,
   src/utils/get_env,
   src/utils/formatters,
   src/utils/hs_dry_run,
@@ -90,24 +91,52 @@ slack_build_header <- function(n_signals) {
   }
 }
 
+# Indicators whose email only covers locations with a Humanitarian Response
+# Plan, with the function giving the URL of their page with all locations
+campaign_page_urls <- list(
+  seas5_anomaly = page_seas5_anomaly$campaign_page_url
+)
+
 #' Builds the signal alert text
+#'
+#' For indicators in `campaign_page_urls`, the text also gives the number of
+#' locations covered by the email and links to the page with all locations.
 #'
 #' @param indicator_id Indicator ID
 #' @param df DataFrame with all the signals for the given indicator
 #'
 #' @returns String signal alert text
 slack_build_alert <- function(indicator_id, df) {
+  page_url <- campaign_page_urls[[indicator_id]]
   paste0(
     "*",
     indicator_id,
     "* - ",
     nrow(df),
-    " location(s) impacted - ",
-    campaigns$mc_campaign_info(df$campaign_id_email[1])$recipients$recipient_count,
+    " location(s) impacted",
+    if (!is.null(page_url)) paste0(", ", sum(df$hrp_location), " in the email (HRP only)"),
+    " - ",
+    email_recipients(df$campaign_id_email[1]),
     " recipients <",
     df$campaign_url_archive[1],
-    " | See draft campaign>\n"
+    " | See draft campaign>",
+    if (!is.null(page_url)) paste0(" <", page_url(df), " | Page with all locations, live once approved>"),
+    "\n"
   )
+}
+
+#' Number of recipients of an email campaign
+#'
+#' @param campaign_id ID of the email campaign, `NA` when the signals have no
+#'     email, as when none of the locations is covered by it
+#'
+#' @returns Number of recipients, 0 without a campaign
+email_recipients <- function(campaign_id) {
+  if (is.na(campaign_id)) {
+    0
+  } else {
+    campaigns$mc_campaign_info(campaign_id)$recipients$recipient_count
+  }
 }
 
 #' Returns a DataFrame of all workflow runs on GitHub actions
@@ -152,7 +181,7 @@ slack_build_workflow_status <- function(indicator_id) {
   if (is.character(df_runs)) {
     return(paste0(
       ":red_circle: ",
-      ind,
+      indicator_id,
       ": Failed request for workflow status -",
       df_runs,
       "\n"

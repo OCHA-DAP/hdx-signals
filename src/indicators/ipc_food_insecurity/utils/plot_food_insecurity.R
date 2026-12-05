@@ -12,6 +12,7 @@ box::use(
 )
 
 box::use(
+  src/images/pixels,
   src/images/plots/theme_signals,
   src/images/plots/caption,
   src/images/plots/breaks_date,
@@ -140,7 +141,7 @@ food_insecurity_ts <- function(df_wrangled, df_raw, title, date) {
     p <- p +
       gg$geom_line(
         data = df_current,
-        linewidth = 0.7
+        linewidth = pixels$px_line(3)
       )
   }
 
@@ -150,18 +151,18 @@ food_insecurity_ts <- function(df_wrangled, df_raw, title, date) {
       gg$geom_line(
         data = df_projected,
         linetype = 2,
-        linewidth = 0.7
+        linewidth = pixels$px_line(3)
       ) +
       gg$geom_point(
         data = df_projected,
-        size = 3
+        size = 2.4
       )
   }
 
   p +
     gg$geom_point(
       data = dplyr$filter(df_current, plot_date == max(plot_date, as.Date("1500-01-01"))),
-      size = 3
+      size = 2.4
     ) +
     ggrepel$geom_text_repel(
       data = df_phase_labels,
@@ -169,7 +170,9 @@ food_insecurity_ts <- function(df_wrangled, df_raw, title, date) {
         label = label
       ),
       nudge_x = 1,
-      segment.color = NA
+      segment.color = NA,
+      family = "Roboto",
+      size = pixels$px_text(12)
     ) +
     gghdx$scale_y_continuous_hdx(
       labels = scales$label_percent(accuracy = 1),
@@ -184,15 +187,8 @@ food_insecurity_ts <- function(df_wrangled, df_raw, title, date) {
     gg$expand_limits(
       y = 0
     ) +
-    theme_signals$theme_signals(
-      margin_location = "subtitle",
-      x_axis_ticks = TRUE
-    ) +
-    gg$theme(
-      legend.position = "none",
-      axis.ticks.length.x = gg$unit(5, "pt"),
-      axis.text.x = gg$element_text(margin = gg$margin(t = 5))
-    ) +
+    theme_signals$theme_signals(margin_location = "subtitle") +
+    gg$theme(legend.position = "none") +
     gg$scale_color_manual(
       values = c(
         "phase3" = "#E67800",

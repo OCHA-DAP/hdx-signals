@@ -1,0 +1,104 @@
+.explorer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 16px 0;
+}
+
+.explorer-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.explorer-controls select {
+  min-width: 220px;
+  padding: 8px;
+  border: 1px solid #9db1b3;
+  border-radius: 4px;
+  background-color: #ffffff;
+  font: inherit;
+  font-weight: 400;
+}
+
+.explorer-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 28px;
+}
+
+.mceText h1 {
+  margin-bottom: 20px;
+}
+
+.explorer-map path {
+  stroke: #c4d0d1;
+  stroke-width: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.explorer-map a path {
+  stroke: #ffffff;
+  cursor: pointer;
+}
+
+.explorer-map a:hover path,
+.explorer-map a:focus path {
+  stroke: #101212;
+  stroke-width: 1.5;
+}
+
+.explorer-legend {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  line-height: 14px;
+  color: #3f4748;
+}
+
+.explorer-legend-title,
+.explorer-chips b {
+  font-weight: 500;
+}
+
+.explorer-legend-title {
+  margin-bottom: 8px;
+}
+
+.explorer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+/* the labels of the ends sit beside the chips, not under them */
+.explorer-chips b {
+  margin: -1px 6px 0;
+}
+
+.explorer-chips b:first-child {
+  margin-left: 0;
+}
+
+.explorer-chip {
+  width: 56px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.explorer-chip i {
+  display: block;
+  box-sizing: border-box;
+  height: 12px;
+  margin-bottom: 4px;
+}
+
+.explorer-chip-extra {
+  margin-left: 18px;
+}
+
+.explorer-chip-extra i {
+  border: 1px solid;
+}

@@ -7,6 +7,7 @@ box::use(
 )
 
 box::use(
+  src/images/pixels,
   src/images/plots/theme_signals,
   src/images/create_images,
   src/images/plots/caption,
@@ -44,7 +45,7 @@ plot <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
     df_raw = df_raw,
     image_fn = hotspots_ts,
     image_use = "plot",
-    height = 3,
+    height = 3.6,
     width = 6
   )
 }
@@ -111,8 +112,8 @@ hotspots_ts <- function(df_wrangled, df_raw, title, date) {
     gg$geom_tile(
       data = declared,
       fill = NA,
-      color = hdx_signals_palette$primary_blue,
-      linewidth = 0.8
+      color = hdx_signals_palette$text_headline,
+      linewidth = pixels$px_line(2)
     ) +
     gg$scale_x_discrete(
       breaks = c("Jan", "Apr", "Jul", "Oct")
@@ -135,7 +136,6 @@ hotspots_ts <- function(df_wrangled, df_raw, title, date) {
       title = title,
       caption = caption
     ) +
-    gg$coord_equal() +
     gg$guides(
       fill = gg$guide_legend(
         byrow = TRUE
@@ -151,9 +151,12 @@ hotspots_ts <- function(df_wrangled, df_raw, title, date) {
       # would otherwise show through wherever a tile is missing.
       panel.grid.major = gg$element_blank(),
       panel.grid.minor = gg$element_blank(),
-      legend.position = "left",
-      legend.direction = "vertical",
-      legend.spacing.y = gg$unit(x = 0.1, units = "in"),
+      # the key comes before the data: above the grid, from the left
+      legend.position = "top",
+      legend.direction = "horizontal",
+      legend.justification = "left",
+      legend.margin = gg$margin(),
+      legend.key.size = gg$unit(pixels$px(14), "in"),
       # legend swatches get a hairline border and muted grey labels, per the
       # style guide
       legend.key = gg$element_rect(color = hdx_signals_palette$hairline, fill = NA),

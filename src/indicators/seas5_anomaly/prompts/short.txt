@@ -1,0 +1,31 @@
+Please condense the following information into a single news ticker headline of
+at most 12 words. The information starts with the season and direction of the
+signal, followed by a summary. Every headline must have the same structure:
+
+'<Drier or Wetter> <first month> to <last month> forecast, strongest in <one or
+two admin units>'
+
+Outputs could look like the following 2 examples:
+'Drier October to December forecast, strongest in Cortes and Atlantida' or
+'Wetter January to March forecast, strongest in Awdal'.
+
+Rules:
+- Use the season exactly as given in the first line, with the full month names.
+Never abbreviate months or seasons (no 'NDJ', 'Nov-Jan' or 'Jan to Mar') and do
+not include the year.
+- Only describe the season of the signal. Do not mention any other season or
+trimester, even if the summary does.
+- Always start with 'Drier' or 'Wetter', as given in the first line, and always
+say 'forecast' so it is clear this is a forecast and not observed rainfall. Do
+not write 'unusually dry' or 'unusually wet'.
+- Name the one or two admin units with the strongest anomaly from the summary.
+If the summary names none, end with 'in most admin units in season' instead.
+- Do not include the country name. This output is invalid: 'Wetter October to
+December forecast for Somalia'.
+- Do not use 'nationwide' or 'across the country'.
+- Do not use the word 'event'. Do not use return periods, ratios or numbers such
+as '1-in-8', and do not use semicolons.
+- Only use names that appear in the information, and do not use compass
+directions such as north or southeast.
+
+Only use the following information in your summary -->

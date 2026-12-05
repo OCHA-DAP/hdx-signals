@@ -53,7 +53,7 @@ caption <- function(
   if (is.null(extra_caption)) {
     extra_txt <- ""
   } else {
-    extra_txt <- paste0(extra_caption, "\n")
+    extra_txt <- paste0(wrap_lines(extra_caption), "\n")
   }
 
   glue$glue(
@@ -62,6 +62,19 @@ caption <- function(
     "{location_codes$iso3_to_names(iso3)}, created {formatters$format_date(Sys.Date())}",
     "\n{map_caveat}"
   )
+}
+
+# characters of the caption that fit on a line of the image
+caption_width <- 100
+
+#' Wrap the lines of a note to the width of the image
+#'
+#' @param text Note, possibly of several lines
+#'
+#' @returns Note with every line wrapped to `caption_width` characters
+wrap_lines <- function(text) {
+  lines <- strsplit(text, "\n", fixed = TRUE)[[1]]
+  paste(unlist(lapply(lines, strwrap, width = caption_width)), collapse = "\n")
 }
 
 df_ind <- cs$read_az_file("input/indicator_mapping.parquet")

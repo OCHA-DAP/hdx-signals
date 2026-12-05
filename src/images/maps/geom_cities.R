@@ -6,6 +6,7 @@ box::use(
 
 box::use(
   src/utils/get_iso3_sf,
+  src/images/pixels,
   src/images/plots/hdx_signals_palette
 )
 
@@ -46,6 +47,7 @@ geom_cities <- function(iso3) {
         },
         min.segment.length = Inf,
         family = "Roboto",
+        size = pixels$px_text(12),
         color = hdx_signals_palette$text_headline,
         nudge_y = 0.2
       )

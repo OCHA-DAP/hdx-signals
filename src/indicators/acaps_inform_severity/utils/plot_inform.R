@@ -3,6 +3,8 @@ box::use(
          gg = ggplot2)
 
 box::use(
+  src/images/pixels,
+  src/images/plots/hdx_signals_palette,
   src/images/plots/theme_signals,
   src/images/plots/caption,
   src/images/create_images
@@ -61,37 +63,49 @@ inform_ts <- function(df_wrangled, df_raw, title, date) {
   # Determine dynamic y-axis minimum
   y_min <- floor(min(df_plot$inform_severity_index, na.rm = TRUE) - 1)
 
-  # Extract min, max, and latest points for annotation
-  min_point <- df_plot[which.min(df_plot$inform_severity_index), ]
-  max_point <- df_plot[which.max(df_plot$inform_severity_index), ]
-  latest_point <- df_plot[nrow(df_plot), ]
+  # min, max and latest points are marked and labelled, the minimum below the
+  # line and the others above it
+  min_row <- which.min(df_plot$inform_severity_index)
+  df_points <- df_plot[c(min_row, which.max(df_plot$inform_severity_index), nrow(df_plot)), ]
+  df_points$label_vjust <- c(1.8, -1, -1)
+  df_points <- df_points[!duplicated(df_points$date), ]
 
   # Create the plot
   gg$ggplot(df_plot, gg$aes(x = date)) +
     # Background shading for High Severity range
-    gg$geom_ribbon(gg$aes(ymin = min_value_high_severity, ymax = max_value_inform), fill = "#FDEFEF", alpha = 0.5) +
+    gg$geom_ribbon(gg$aes(ymin = min_value_high_severity, ymax = max_value_inform), fill = "#FDEFEF") +
 
     # Inform Severity Index line
-    gg$geom_line(gg$aes(y = inform_severity_index), color = "#5D3779", linewidth = 1.5) +
+    gg$geom_line(
+      gg$aes(y = inform_severity_index),
+      color = hdx_signals_palette$primary_blue,
+      linewidth = pixels$px_line(3)
+    ) +
 
-    # Add points for min, max, and latest data points
-    gg$geom_point(data = min_point, gg$aes(x = date, y = inform_severity_index), color = "#5D3779", size = 3) +
-    gg$geom_point(data = max_point, gg$aes(x = date, y = inform_severity_index), color = "#5D3779", size = 3) +
-    gg$geom_point(data = latest_point, gg$aes(x = date, y = inform_severity_index), color = "#5D3779", size = 3) +
-
-    # Add labels for min, max, and latest data points
-    gg$geom_text(data = min_point, gg$aes(x = date, y = inform_severity_index, label = round(inform_severity_index, 2)),
-                 vjust = 1.8, color = "#5D3779", size = 3.5, fontface = "bold") +
-    gg$geom_text(data = max_point, gg$aes(x = date, y = inform_severity_index, label = round(inform_severity_index, 2)),
-                 vjust = -1, color = "#5D3779", size = 3.5, fontface = "bold") +
-    gg$geom_text(data = latest_point,
-                 gg$aes(x = date, y = inform_severity_index, label = round(inform_severity_index, 2)),
-                 vjust = -1, color = "#5D3779", size = 3.5, fontface = "bold") +
+    gg$geom_point(
+      data = df_points,
+      mapping = gg$aes(y = inform_severity_index),
+      color = hdx_signals_palette$primary_blue,
+      size = 2.4
+    ) +
+    gg$geom_text(
+      data = df_points,
+      mapping = gg$aes(
+        y = inform_severity_index,
+        label = round(inform_severity_index, 2),
+        vjust = label_vjust
+      ),
+      color = hdx_signals_palette$primary_blue,
+      size = pixels$px_text(12),
+      family = "Roboto"
+    ) +
 
     # Axis and title labels
     gg$labs(
-      y = "Index Value",
-      title = title
+      x = "",
+      y = "Index value",
+      title = title,
+      caption = caption
     ) +
 
     # Customize x-axis for one tick per year
@@ -102,13 +116,10 @@ inform_ts <- function(df_wrangled, df_raw, title, date) {
     gg$scale_y_continuous(expand = c(0, 0)) +
 
     # Custom theme
-    theme_signals$theme_signals(
-      x_axis_ticks = TRUE
-    ) +
+    theme_signals$theme_signals() +
     gg$theme(
-      legend.position = "none",        # Remove legend
-      axis.ticks.length.x = gg$unit(5, "pt"),
-      axis.text.x = gg$element_text(margin = gg$margin(t = 5)),
+      legend.position = "none",
+      axis.line.x = gg$element_blank()
     )
 
 }

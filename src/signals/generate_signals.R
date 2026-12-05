@@ -106,6 +106,7 @@ generate_signals <- function(
 
   # if first run, create multiple campaigns, one for each date
   # don't do this if testing, just create one test email
+  # otherwise, all new alerts are put into the same campaign
   if (hs_first_run$hs_first_run()) {
     df_campaigns <- df_campaign_content |>
       dplyr$group_by(
@@ -113,19 +114,12 @@ generate_signals <- function(
       ) |>
       dplyr$group_split() |>
       purrr$map(
-        .f = \(df) {
-          create_campaigns$create_campaigns(
-            df_campaign_content = df,
-            indicator_id = ind_module$indicator_id
-          )
-        }
+        .f = \(df) create_indicator_campaigns(df, df_alerts, df_wrangled, ind_module)
       ) |>
       dplyr$bind_rows()
   } else {
-    # otherwise, all new alerts are put into the same campaign
-    df_campaigns <- create_campaigns$create_campaigns(
-      df_campaign_content = df_campaign_content,
-      indicator_id = ind_module$indicator_id
+    df_campaigns <- create_indicator_campaigns(
+      df_campaign_content, df_alerts, df_wrangled, ind_module
     )
   }
   # validate campaigns and delete content if any errors have occurred
@@ -152,6 +146,56 @@ generate_signals <- function(
   )
 
   df_campaigns
+}
+
+#' Create the campaigns of an indicator for a set of alerts
+#'
+#' Wraps `create_campaigns$create_campaigns()`, adding what the indicator module
+#' optionally exports for the campaign as a whole. Both functions receive the
+#' alerts of the campaign, and `campaign_image()` also the wrangled data:
+#'
+#' - `campaign_image()` returns the image shown once above the list of
+#' locations. If it fails, the campaign is created without the image.
+#' - `campaign_page_url()` returns the URL of a page showing the signals of all
+#' locations. The email then only covers locations with a Humanitarian Response
+#' Plan and links to that page.
+#'
+#' @param df_campaign_content Campaign content of the alerts in the campaign
+#' @param df_alerts Data frame of all alerts, with the indicator's own columns
+#' @param df_wrangled Wrangled data frame of the indicator
+#' @param ind_module Indicator module
+#'
+#' @returns Campaigns data frame
+create_indicator_campaigns <- function(
+    df_campaign_content,
+    df_alerts,
+    df_wrangled,
+    ind_module) {
+  df_campaign_alerts <- dplyr$semi_join(df_alerts, df_campaign_content, by = c("iso3", "date"))
+  exports <- names(ind_module)
+
+  campaign_image <- NULL
+  if ("campaign_image" %in% exports) {
+    campaign_image <- tryCatch(
+      ind_module$campaign_image(df_campaign_alerts, df_wrangled),
+      error = \(e) {
+        logger$log_error("Campaign image not created: ", e$message)
+        NULL
+      }
+    )
+  }
+
+  all_locations_url <- NULL
+  if ("campaign_page_url" %in% exports) {
+    all_locations_url <- ind_module$campaign_page_url(df_campaign_alerts)
+  }
+
+  create_campaigns$create_campaigns(
+    df_campaign_content = df_campaign_content,
+    indicator_id = ind_module$indicator_id,
+    campaign_image = campaign_image,
+    all_locations_url = all_locations_url
+  )
 }
 
 #' Validate campaigns data

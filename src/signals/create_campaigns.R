@@ -31,6 +31,12 @@ box::use(
 #' @param df_campaign_content Data frame with alerts information for generating the email.
 #' @param indicator_id ID of the indicator, used for segmentation. {provider}_{type}
 #'     is the standard format, such as `idmc_displacement`.
+#' @param campaign_image Image shown once per campaign, above the list of
+#'     locations: a list with its `url` and `alt` text. `NULL` for none.
+#' @param all_locations_url URL of a page showing the signals of all locations.
+#'     When passed, the email only covers locations with a Humanitarian
+#'     Response Plan and links to that page, while the archive still covers all
+#'     locations. No email is created if none of the locations has a plan.
 #'
 #' @returns URL of the campaign. If two campaigns sent, then returns the URL
 #' for `Medium concern` since it will contain all alerts for that run.
@@ -38,7 +44,9 @@ box::use(
 #' @export
 create_campaigns <- function(
     df_campaign_content,
-    indicator_id) {
+    indicator_id,
+    campaign_image = NULL,
+    all_locations_url = NULL) {
   if (nrow(df_campaign_content) == 0) {
     # if the content data frame is empty, just return empty campaigns
     return(
@@ -77,24 +85,35 @@ create_campaigns <- function(
     df_campaign_content = df_campaign_content,
     archive = TRUE,
     archive_url = "*|ARCHIVE|*",
-    names_paste = "_archive"
+    names_paste = "_archive",
+    campaign_image = campaign_image
   )
 
-  if (!first_run) {
+  if (is.null(all_locations_url)) {
+    df_email_content <- df_campaign_content
+  } else {
+    df_email_content <- dplyr$filter(df_campaign_content, hrp_location)
+  }
+
+  if (!first_run && nrow(df_email_content) > 0) {
+    # the email is the same for every location, so all rows share its IDs, also
+    # those of the locations it does not cover
     email_df <- create_campaign(
       indicator_id = indicator_id,
       campaign_details = campaign_details,
-      df_campaign_content = df_campaign_content,
+      df_campaign_content = df_email_content,
       archive = FALSE,
       archive_url = unique(archive_df$campaign_url_archive),
-      names_paste = "_email"
-    )
+      names_paste = "_email",
+      campaign_image = campaign_image,
+      all_locations_url = all_locations_url
+    ) |>
+      dplyr$distinct()
   } else {
     email_df <- dplyr$tibble(
       template_id_email = NA_character_,
       campaign_id_email = NA_character_,
-      campaign_url_email = NA_character_,
-      .rows = nrow(df_campaign_content)
+      campaign_url_email = NA_character_
     )
   }
 
@@ -137,6 +156,10 @@ create_campaigns <- function(
 #' @param archive_url URL for the archive.
 #' @param names_paste String to paste on the end of the names, either `_archive`,
 #'     `_hc`, or `_all`.
+#' @param campaign_image Image shown once above the list of locations, see
+#'     `create_campaigns()`.
+#' @param all_locations_url URL of a page showing the signals of all locations,
+#'     linked under the list of locations. `NULL` for no link.
 #'
 #' @returns URL of the campaign
 create_campaign <- function(
@@ -145,14 +168,18 @@ create_campaign <- function(
     df_campaign_content,
     archive,
     archive_url,
-    names_paste) {
+    names_paste,
+    campaign_image = NULL,
+    all_locations_url = NULL) {
   template_id <- tryCatch(
     {
       # create the email template and add to Mailchimp
       body <- email_body$create_body(
         campaign_details = campaign_details,
         df_campaign_content = df_campaign_content,
-        use_conditions = !archive
+        use_conditions = !archive,
+        campaign_image = campaign_image,
+        all_locations_url = all_locations_url
       )
 
       template <- create_template$create_template(
