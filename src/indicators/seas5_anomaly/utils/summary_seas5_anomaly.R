@@ -66,7 +66,7 @@ summary <- function(df_alerts, df_wrangled, df_raw) {
   df_summary <- df_alerts |>
     dplyr$mutate(
       info = purrr$map2_chr(alerts, units, alert_info, df_wrangled = df_wrangled),
-      summary_long = python_setup$get_summaries_r(
+      summary_long = python_setup$get_summaries_r( # nolint: box_usage_linter.
         system_prompt = prompts$system,
         user_prompt = prompts$long,
         info = info,
