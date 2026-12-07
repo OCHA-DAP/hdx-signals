@@ -39,3 +39,37 @@ get_summary_r <- function(system_prompt, user_prompt, info, location = NULL) {
     )
   }
 }
+
+#' Summaries of several inputs with the same prompts
+#'
+#' Sends the requests at the same time instead of one after the other, see
+#' `get_summaries()` in `src/python_scripts/azure_script.py`. Returns static
+#' output if `hs_local()` is `TRUE`, as `get_summary_r()`.
+#'
+#' @param system_prompt System prompt
+#' @param user_prompt Instructions for the summaries, placed before each input
+#' @param info Character vector with the information to summarise
+#' @param reasoning_effort Reasoning effort of the model, such as `"low"`. The
+#'     default of the model when `NULL`.
+#' @param timeout Seconds to wait for each reply before the request is retried.
+#'     The default of the client when `NULL`.
+#'
+#' @returns Character vector of summaries, in the order of `info`
+#'
+#' @export
+get_summaries_r <- function(system_prompt, user_prompt, info, reasoning_effort = NULL, timeout = NULL) {
+  if (hs_local$hs_local()) {
+    logger$log_debug("`get_summaries_r()` returning static output as `hs_local()` is `TRUE`.")
+    rep("Test output.", length(info))
+  } else {
+    reticulate::py$get_summaries(
+      system_prompt = system_prompt,
+      user_prompt = user_prompt,
+      # unnamed, as a named list would reach Python as a dictionary
+      infos = as.list(unname(info)),
+      reasoning_effort = reasoning_effort,
+      timeout = timeout
+    ) |>
+      as.character()
+  }
+}
