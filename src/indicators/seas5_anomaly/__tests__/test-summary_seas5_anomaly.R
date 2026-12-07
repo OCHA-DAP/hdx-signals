@@ -22,32 +22,36 @@ test_that("summary_rp does not give return periods above 30 years", {
   expect_equal(impl$summary_rp(c(11.4, 30, 30.5, 46)), c("11.4", "30", "more than 30", "more than 30"))
 })
 
-test_that("uniform_headline rewrites the start and keeps the admin units", {
+test_that("headline names the season and at most two admin units with a name", {
   expect_equal(
-    impl$uniform_headline(
-      c(
-        "Drier Nov–Jan forecast, strongest in Tongatapu",
-        "Drier November to January rains, strongest in Cortes",
-        "Dry season ahead",
-        "Drier November to January forecast, strongest in the region"
-      ),
-      "dry", as.Date("2026-11-01"), 0
+    impl$headline(
+      c("dry", "wet", "dry"),
+      as.Date(c("2026-11-01", "2026-10-01", "2026-11-01")),
+      c(0, 1, 0),
+      list(c("Cortes", "Atlantida", "Yoro"), c(NA, "Awdal"), c(NA_character_, NA))
     ),
     c(
-      "Drier November to January forecast, strongest in Tongatapu",
-      "Drier November to January forecast, strongest in Cortes",
-      "Drier November to January forecast, in most admin units in season",
+      "Drier November to January forecast, strongest in Cortes and Atlantida",
+      "Wetter November to January forecast, strongest in Awdal",
       "Drier November to January forecast, in most admin units in season"
     )
   )
 })
 
-test_that("headline_info puts the season of the signal before the summary", {
+test_that("strongest_units keeps the qualifying units of the alert, rarest first", {
+  df_wrangled <- data.frame(
+    iso3 = "HND",
+    date = as.Date("2026-11-01"),
+    trimester = c("NDJ", "NDJ", "NDJ", "DJF"),
+    name = c("Cortes", "Yoro", "Atlantida", "Cortes"),
+    dry_rp = c(8, 2, 12, 40),
+    wet_rp = 1,
+    pearson_r = 0.5,
+    in_season_flat = TRUE
+  )
+  alert <- data.frame(iso3 = "HND", date = as.Date("2026-11-01"), trimester = "NDJ", direction = "dry")
   expect_equal(
-    impl$headline_info("wet", as.Date("2026-10-01"), 1, "Long summary."),
-    paste0(
-      "Season of the signal: wetter than usual November to January rains. ",
-      "Headline starts with 'Wetter'.\nSummary: Long summary."
-    )
+    impl$strongest_units(alert, df_wrangled),
+    data.frame(name = c("Atlantida", "Cortes"), rp = c(12, 8))
   )
 })

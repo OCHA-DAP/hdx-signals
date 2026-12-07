@@ -26,7 +26,7 @@ seas5_min_units <- 3L
 # First issuance that can alert. The history file goes back much further, and
 # a first run (`HS_FIRST_RUN`) would otherwise create signals for all of it.
 #' @export
-seas5_first_issuance <- as.Date("2026-01-01")
+seas5_first_issuance <- as.Date("2026-11-01")
 
 #' Format a return period for labels and text
 #'
