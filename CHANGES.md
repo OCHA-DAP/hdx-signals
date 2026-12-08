@@ -1,4 +1,6 @@
 # Changes
+## 0.7.0.2 (8 December 2026)
+- For indicators whose email only covers locations with a Humanitarian Response Plan (`seas5_anomaly`), the Slack alert of `check_signals_updates.R` also links the draft email campaign, next to the archive campaign with all locations, so the version subscribers receive can be checked before triage. The link is left out when no email campaign was created.
 ## 0.7.0.1 (7 December 2026)
 - `seas5_anomaly` only alerts on issuances from November 2026 (`alert_seas5_anomaly$seas5_first_issuance`, was January 2026), and a first run only creates the signals of that issuance: later issuances in the forecast history are left to the monthly run, which sends them out.
 - `seas5_anomaly` summaries take minutes instead of hours and half the AI calls. The headline is no longer written by the model but built from the direction, the season and the two admin units with the largest return period, in the same form as before; `prompts/short.txt` is removed. The long summaries of all alerts are requested at the same time, at low reasoning effort and with a 90 second timeout per request.

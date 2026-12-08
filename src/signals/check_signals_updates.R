@@ -100,7 +100,8 @@ campaign_page_urls <- list(
 #' Builds the signal alert text
 #'
 #' For indicators in `campaign_page_urls`, the text also gives the number of
-#' locations covered by the email and links to the page with all locations.
+#' locations covered by the email and links to the draft email, when there is
+#' one, and to the page with all locations.
 #'
 #' @param indicator_id Indicator ID
 #' @param df DataFrame with all the signals for the given indicator
@@ -108,6 +109,7 @@ campaign_page_urls <- list(
 #' @returns String signal alert text
 slack_build_alert <- function(indicator_id, df) {
   page_url <- campaign_page_urls[[indicator_id]]
+  email_url <- df$campaign_url_email[1]
   paste0(
     "*",
     indicator_id,
@@ -120,6 +122,7 @@ slack_build_alert <- function(indicator_id, df) {
     " recipients <",
     df$campaign_url_archive[1],
     " | See draft campaign>",
+    if (!is.null(page_url) && !is.na(email_url)) paste0(" <", email_url, " | See draft email (HRP only)>"),
     if (!is.null(page_url)) paste0(" <", page_url(df), " | Page with all locations, live once approved>"),
     "\n"
   )
