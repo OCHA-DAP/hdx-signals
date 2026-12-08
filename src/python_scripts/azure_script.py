@@ -1,13 +1,16 @@
 import logging
 import os
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 
 from openai import AzureOpenAI, BadRequestError
 
+# Refused text of this length or shorter is dropped rather than split further
+MIN_SPLIT_CHARS = 500
+
 
 def get_summary(
-
     user_prompt: str,
     info: str,
     location: str | None = None,
@@ -33,7 +36,9 @@ def get_summary(
             The default of the client when `None`
 
     Returns:
-        The summary, or an empty string when the request is refused as invalid
+        The summary. When the content filter refuses `info`, it is summarised
+        in parts that are then summarised together. An empty string when the
+        request is refused as invalid for another reason, or in every part
 
     Raises:
         RuntimeError: If the Azure OpenAI environment variables are not set
@@ -55,41 +60,100 @@ def get_summary(
     )
     options = {} if reasoning_effort is None else {"reasoning_effort": reasoning_effort}
 
-    try:
+    def complete(content: str) -> str:
         response = client.chat.completions.create(
             model=model,
             temperature=temperature,
             messages=[
                 {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt + "" + info},
+                {"role": "user", "content": content},
             ],
             **options,
         )
+        return response.choices[0].message.content
+
+    try:
+        summaries = _summarise_parts(complete, user_prompt, info)
+        if len(summaries) > 1:
+            summaries = [complete(user_prompt + " ".join(summaries))]
     except BadRequestError as e:
         logging.warning(f"OpenAI BadRequestError (request skipped): {e}")
         return ""
+    if not summaries:
+        return ""
 
-    txt = response.choices[0].message.content
-    if location is not None:
-        if location in txt:
-            prompt_adjusted=(f"Please rewrite this short text to exclude the name {location}."
-                             f" Keep the output the same length or shorter than the original input."
-                             f" Here is the text to rewrite --> {txt}")
-            try:
-                response = client.chat.completions.create(
-                    model=model,
-                    temperature=temperature,
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": prompt_adjusted },
-                    ],
-                    **options,
-                )
-            except BadRequestError as e:
-                logging.warning(f"OpenAI BadRequestError on location rewrite (skipped): {e}")
-                return txt
-            txt = response.choices[0].message.content
+    txt = summaries[0]
+    if location is not None and location in txt:
+        prompt_adjusted = (
+            f"Please rewrite this short text to exclude the name {location}."
+            " Keep the output the same length or shorter than the original input."
+            f" Here is the text to rewrite --> {txt}"
+        )
+        try:
+            txt = complete(prompt_adjusted)
+        except BadRequestError as e:
+            logging.warning(
+                f"OpenAI BadRequestError on location rewrite (skipped): {e}"
+            )
     return txt
+
+
+def _split_at_sentence(text: str) -> tuple[str, str]:
+    """Split a text in two near its middle, at the end of a sentence if any.
+
+    Args:
+        text: Text to split, longer than one character
+
+    Returns:
+        The two parts, neither of them empty
+    """
+    midpoint = len(text) // 2
+    boundary = text.rfind(". ", 0, midpoint)
+    cut = midpoint if boundary == -1 else boundary + 2
+    return text[:cut], text[cut:]
+
+
+def _summarise_parts(
+    complete: Callable[[str], str], user_prompt: str, info: str
+) -> list[str]:
+    """Summarise `info`, in ever smaller parts while the content filter refuses.
+
+    The filter scores a request as a whole, so text that is refused together
+    often passes once split. A refused text is halved and each half summarised
+    on its own, so the text around the offending passage is still covered.
+
+    Args:
+        complete: Sends the content of a user message and returns the reply
+        user_prompt: Instructions for the summary, placed before `info`
+        info: Information to summarise
+
+    Returns:
+        The summaries of the parts, in order: one when `info` is accepted as a
+        whole, none when it is refused down to `MIN_SPLIT_CHARS`
+
+    Raises:
+        BadRequestError: If a request is refused for another reason than the
+            content filter
+    """
+    try:
+        return [complete(user_prompt + info)]
+    except BadRequestError as e:
+        if e.code != "content_filter":
+            raise
+        if len(info) <= MIN_SPLIT_CHARS:
+            logging.warning(
+                f"Content filter refused {len(info)} characters (dropped): {e}"
+            )
+            return []
+        logging.warning(
+            f"Content filter refused {len(info)} characters, summarising in halves"
+        )
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            halves = executor.map(
+                partial(_summarise_parts, complete, user_prompt),
+                _split_at_sentence(info),
+            )
+            return [summary for half in halves for summary in half]
 
 
 def get_summaries(

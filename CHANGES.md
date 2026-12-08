@@ -1,4 +1,6 @@
 # Changes
+## 0.7.0.3 (8 December 2026)
+- `get_summary()` in `azure_script.py` no longer returns an empty summary when the Azure OpenAI content filter refuses the input, as happened for the Sudan `acled_conflict` signal of 8 December 2026 (violence, medium severity), whose campaign went out without a summary. The filter scores a request as a whole, so the refused text is split in half at the end of a sentence and each half summarised on its own, in parallel and splitting again while refused; the partial summaries are then summarised together. A part still refused at 500 characters or fewer is dropped with a warning. Requests that are accepted are unchanged, and requests refused for another reason still return an empty string.
 ## 0.7.0.2 (8 December 2026)
 - For indicators whose email only covers locations with a Humanitarian Response Plan (`seas5_anomaly`), the Slack alert of `check_signals_updates.R` also links the draft email campaign, next to the archive campaign with all locations, so the version subscribers receive can be checked before triage. The link is left out when no email campaign was created.
 ## 0.7.0.1 (7 December 2026)
