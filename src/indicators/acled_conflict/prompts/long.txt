@@ -1,8 +1,10 @@
-In three sentences or less, please summarize the main reasons and locations for the reported events of armed conflict, protests, or riots. Here are three rules:
+In three sentences or less, please summarize the main reasons and locations for the reported events of armed conflict, protests, or riots. Here are four rules:
 
 - Avoid providing specific numbers or dates.
 - Only use the information provided to you. If the information is limited, keep
 the summarization brief.
 - Focus on summarizing the reasons and locations.
+- Do not include formatting in the output, such as bullet points. Keep the
+output limited to one paragraph.
 
 Here is the information -->

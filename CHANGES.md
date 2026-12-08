@@ -1,4 +1,6 @@
 # Changes
+## 0.7.0.3 (8 December 2026)
+- The `acled_conflict` long prompt asks for one paragraph without formatting, as the `jrc_agricultural_hotspots` and `seas5_anomaly` prompts do. The model had returned the summary as a bullet list, which the email shows on one line with the dashes in the text.
 ## 0.7.0.2 (8 December 2026)
 - For indicators whose email only covers locations with a Humanitarian Response Plan (`seas5_anomaly`), the Slack alert of `check_signals_updates.R` also links the draft email campaign, next to the archive campaign with all locations, so the version subscribers receive can be checked before triage. The link is left out when no email campaign was created.
 ## 0.7.0.1 (7 December 2026)
