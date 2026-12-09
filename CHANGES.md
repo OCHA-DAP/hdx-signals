@@ -1,4 +1,6 @@
 # Changes
+## 0.7.0.5 (9 December 2026)
+- The `monitor_seas5_anomaly` workflow gives the monitoring script 60 minutes instead of 20. A run that creates signals takes about 18 to 20 minutes or more (maps, summaries and campaigns for every alerting country), so the manual run of 9 December was cut off by the timeout while the run of 8 December passed with seconds to spare.
 ## 0.7.0.4 (9 December 2026)
 - On the `seas5_anomaly` country map, every in-season admin unit with hindcast skill below 0.3 is hatched as low skill, whatever its return period (`palette_seas5_anomaly$unit_class()`). Before, a low-skill unit was only hatched when its return period reached the signal threshold and was otherwise grey, so grey mixed assessed and unassessed units and the dry and wet maps of a trimester hatched different units. Grey and the return period colours now only show the units the signal counts.
 ## 0.7.0.3 (8 December 2026)
