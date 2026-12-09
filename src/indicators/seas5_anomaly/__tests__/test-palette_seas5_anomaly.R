@@ -46,7 +46,7 @@ test_that("units are classed by season, return period and skill", {
     as.character(classes),
     c(
       "30+", "10–30", "5–10", "Under 5",
-      "Under 5", "Low skill", "Off season", "Low skill", "Under 5"
+      "Low skill", "Low skill", "Off season", "Low skill", "Under 5"
     )
   )
   expect_equal(levels(classes), palette_seas5_anomaly$class_levels)

@@ -188,12 +188,12 @@ rp_fill <- function(direction, rp) {
 #' Class of an admin unit for the map legend
 #'
 #' Units outside their rainy season are `off_season_label`. Of the in-season
-#' units, those with a return period below the signal threshold are
-#' `below_threshold_label`, those at or above it with hindcast skill below
-#' `seas5_r_min` (or no skill or return period available) are
-#' `low_skill_label`, and the rest take their `rp_labels` class. The skill
-#' check only applies to units that would otherwise alert, so the two
-#' unassessed classes never overlap.
+#' units, those with hindcast skill below `seas5_r_min` (or no skill or return
+#' period available) are `low_skill_label`, whatever their return period, so
+#' the units left on the map are those the signal assesses (see
+#' `alert_seas5_anomaly$unit_assessed()`) and are the same in both directions.
+#' Of these, units with a return period below the signal threshold are
+#' `below_threshold_label` and the rest take their `rp_labels` class.
 #'
 #' @param rp Return period in the signal direction
 #' @param pearson_r Detrended hindcast skill
@@ -203,13 +203,12 @@ rp_fill <- function(direction, rp) {
 #'
 #' @export
 unit_class <- function(rp, pearson_r, in_season_flat) {
-  skilled <- alert_seas5_anomaly$unit_qualifies(rp, pearson_r, in_season_flat)
+  assessed <- alert_seas5_anomaly$unit_assessed(pearson_r, in_season_flat)
   label <- dplyr$case_when(
     !(in_season_flat %in% TRUE) ~ off_season_label,
+    !assessed | is.na(rp) ~ low_skill_label,
     rp < alert_seas5_anomaly$seas5_rp_years ~ below_threshold_label,
-    # a qualifying unit never rounds down below the threshold
-    skilled ~ as.character(rp_class(pmax(rp, alert_seas5_anomaly$seas5_rp_years))),
-    .default = low_skill_label
+    .default = as.character(rp_class(rp))
   )
   factor(label, levels = class_levels)
 }

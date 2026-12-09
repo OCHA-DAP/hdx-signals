@@ -1,4 +1,6 @@
 # Changes
+## 0.7.0.4 (9 December 2026)
+- On the `seas5_anomaly` country map, every in-season admin unit with hindcast skill below 0.3 is hatched as low skill, whatever its return period (`palette_seas5_anomaly$unit_class()`). Before, a low-skill unit was only hatched when its return period reached the signal threshold and was otherwise grey, so grey mixed assessed and unassessed units and the dry and wet maps of a trimester hatched different units. Grey and the return period colours now only show the units the signal counts.
 ## 0.7.0.3 (8 December 2026)
 - The `acled_conflict` long prompt asks for one paragraph without formatting, as the `jrc_agricultural_hotspots` and `seas5_anomaly` prompts do. The model had returned the summary as a bullet list, which the email shows on one line with the dashes in the text.
 ## 0.7.0.2 (8 December 2026)
