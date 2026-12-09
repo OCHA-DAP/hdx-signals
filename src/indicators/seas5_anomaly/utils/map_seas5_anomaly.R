@@ -24,7 +24,7 @@ box::use(
 # Classes come from `palette_seas5_anomaly`, ordered from the lowest return
 # period: units below the threshold, the three return period classes of the
 # alerting units (light to dark within each direction), then the off-season
-# units and the in-season units held back by low skill, so every unit on the
+# units and the in-season units with low skill, so every unit on the
 # map is accounted for in the legend. Off-season units are white and
 # low-skill units white with light hatching, both outlined in grey.
 class_levels <- palette_seas5_anomaly$class_levels
@@ -94,9 +94,9 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
 #' that qualifies for that trimester and direction by its return period class,
 #' using the direction's colours from `palette_seas5_anomaly`. Units
 #' outside their rainy season for that trimester are white; in-season
-#' units held back by low skill are white with light hatching, and in-season
-#' units below the return period threshold take the neutral colour of the
-#' country plot. The legend is drawn above the map by
+#' units with low skill are white with light hatching whatever their return
+#' period, and assessed units below the return period threshold take the
+#' neutral colour of the country plot. The legend is drawn above the map by
 #' `style_seas5_anomaly$legend_guide()`.
 #' Boundaries come from the OCHA CODs on fieldmaps.io, the same source as the
 #' pcodes in the data. Returns `NULL` when the boundaries cannot be downloaded
