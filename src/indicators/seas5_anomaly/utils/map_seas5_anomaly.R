@@ -4,7 +4,6 @@ box::use(
   ggpattern,
   glue,
   logger,
-  purrr,
   stats
 )
 
@@ -55,7 +54,7 @@ stripe_spacing <- 6
 #' Maps the admin 1 units alerting for the country's firing trimester, coloured
 #' by the return period of the forecast anomaly in the signal direction, or in
 #' both directions when the trimester fires dry and wet (see
-#' `alert_seas5_anomaly$alert_directions()`).
+#' `alert_seas5_anomaly$alert_signals()`).
 #'
 #' @param df_alerts Data frame of alerts
 #' @param df_wrangled Wrangled data frame
@@ -66,14 +65,13 @@ stripe_spacing <- 6
 map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
   df_map <- df_alerts |>
     dplyr$left_join(
-      alert_seas5_anomaly$alert_directions(df_wrangled),
+      alert_seas5_anomaly$alert_directions(df_wrangled, collapse = " or "),
       by = c("iso3", "date")
     ) |>
     dplyr$mutate(
       # two lines so the title fits the narrower map canvases
       title = paste0(
-        "Admin units forecasted as unusually\n",
-        purrr$map_chr(directions, paste, collapse = " or "), " in the ",
+        "Admin units forecasted as unusually\n", directions, " in the ",
         plot_seas5_anomaly$season_range(
           alert_seas5_anomaly$trimester_start(date, lead)
         ),
@@ -97,7 +95,7 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
 #' Map SEAS5 anomaly data for a single country
 #'
 #' Recomputes the alert of the latest issuance up to the alert date with
-#' `alert_seas5_anomaly$monthly_signals()`: when several trimesters meet the
+#' `alert_seas5_anomaly$alert_signals()`: when several trimesters meet the
 #' signal threshold, only the first, the one of the alert, is mapped. Shades
 #' every admin 1 unit
 #' that qualifies for that trimester and direction by its return period class,
@@ -123,8 +121,9 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
 seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
   iso3 <- unique(df_wrangled$iso3)
   df_issuance <- dplyr$filter(df_wrangled, date == max(date))
-  signal <- alert_seas5_anomaly$monthly_signals(df_issuance)
-  both <- length(alert_seas5_anomaly$alert_directions(df_issuance)$directions[[1]]) > 1
+  signals <- alert_seas5_anomaly$alert_signals(df_issuance)
+  signal <- signals[1, ]
+  both <- nrow(signals) > 1
 
   sf_adm1 <- tryCatch(
     download_shapefile$download_shapefile(

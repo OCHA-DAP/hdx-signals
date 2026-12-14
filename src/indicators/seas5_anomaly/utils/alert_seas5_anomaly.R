@@ -174,24 +174,63 @@ monthly_signals <- function(df_wrangled) {
     dplyr$distinct(iso3, date, .keep_all = TRUE)
 }
 
-#' Directions in which the alert trimester of each country and issuance fires
+#' Signals of the alert trimester of each country and issuance
 #'
 #' The alert of `monthly_signals()` reports one direction, but its trimester,
 #' the firing one with the shortest lead, can fire both dry and wet when half
-#' of the assessed units qualify each way. The map then shows both.
+#' of the assessed units qualify each way. The title, images and summary of
+#' the alert then cover both.
 #'
 #' @param df_wrangled Wrangled data frame
 #'
-#' @returns Data frame with `iso3`, `date` and the list column `directions`,
-#'     each element `"dry"`, `"wet"` or `c("dry", "wet")`
+#' @returns Data frame in the format of `signal_shares()`, one row per `iso3`,
+#'     `date` and firing direction of the alert trimester, the direction of
+#'     the alert first
 #'
 #' @export
-alert_directions <- function(df_wrangled) {
+alert_signals <- function(df_wrangled) {
   df_wrangled |>
     firing_signals() |>
-    dplyr$group_by(iso3, date) |>
-    dplyr$filter(lead == min(lead)) |>
-    dplyr$summarise(directions = list(sort(direction)), .groups = "drop")
+    dplyr$slice_min(lead, n = 1, with_ties = TRUE, by = c(iso3, date)) |>
+    dplyr$arrange(iso3, date, dplyr$desc(frac_qualifying), direction)
+}
+
+#' Directions of the alert of each country and issuance, as text
+#'
+#' @param df_wrangled Wrangled data frame
+#' @param collapse Text joining the two directions of an alert firing in both
+#'
+#' @returns Data frame with `iso3`, `date` and `directions`, e.g. `"wet"` or
+#'     `"dry and wet"`
+#'
+#' @export
+alert_directions <- function(df_wrangled, collapse) {
+  df_wrangled |>
+    alert_signals() |>
+    dplyr$summarise(
+      directions = paste(direction, collapse = collapse),
+      .by = c(iso3, date)
+    )
+}
+
+#' Shares of assessed admin units of an alert, for its title
+#'
+#' @param frac_qualifying Shares of the `alert_signals()` of one alert
+#' @param direction Their directions
+#'
+#' @returns Character string, e.g. `"75% of in-season admin units with
+#'     acceptable skill forecast an unusually wet"`, followed by `" and 50% an
+#'     unusually wet"` for a second direction
+title_shares <- function(frac_qualifying, direction) {
+  percent <- scales$label_percent(accuracy = 1)(frac_qualifying)
+  paste0(
+    percent[1],
+    " of in-season admin units with acceptable skill forecast an unusually ",
+    direction[1],
+    if (length(direction) > 1) {
+      paste0(" and ", percent[-1], " an unusually ", direction[-1], collapse = "")
+    }
+  )
 }
 
 #' Creates SEAS5 anomaly alerts dataset
@@ -199,7 +238,9 @@ alert_directions <- function(df_wrangled) {
 #' Dry and wet are a single indicator, `seas5_anomaly`, with at most one alert
 #' per country and issuance month (see `monthly_signals()`). Signals resting on
 #' fewer than `seas5_min_units` assessed units still fire but are flagged with
-#' `few_units`, which the title and the summary caveat. The chosen `direction`,
+#' `few_units`, which the title and the summary caveat. When the alert
+#' trimester fires in both directions (see `alert_signals()`), the title gives
+#' the share of each. The chosen `direction`,
 #' `trimester`, `season_year`, `lead`, unit counts, average return period `rp`
 #' and `few_units` are carried alongside the required alert columns.
 #'
@@ -214,7 +255,11 @@ alert_directions <- function(df_wrangled) {
 alert <- function(df_wrangled) {
   df_wrangled |>
     dplyr$filter(date >= seas5_first_issuance) |>
-    monthly_signals() |>
+    alert_signals() |>
+    dplyr$group_by(iso3, date) |>
+    dplyr$mutate(shares = title_shares(frac_qualifying, direction)) |>
+    dplyr$slice(1) |>
+    dplyr$ungroup() |>
     dplyr$transmute(
       iso3,
       indicator_name = "anomaly",
@@ -232,10 +277,7 @@ alert <- function(df_wrangled) {
       rp,
       few_units,
       title = paste0(
-        scales$label_percent(accuracy = 1)(value),
-        " of in-season admin units with acceptable skill forecast an",
-        " unusually ", direction, " ",
-        trimester, " ", season_year, " season (1-in-", seas5_rp_years,
+        shares, " ", trimester, " ", season_year, " season (1-in-", seas5_rp_years,
         "-year event or rarer)",
         dplyr$if_else(few_units, paste0(" - only ", n_units, " assessed"), "")
       ),

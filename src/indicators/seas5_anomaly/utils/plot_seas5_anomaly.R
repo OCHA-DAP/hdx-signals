@@ -15,7 +15,8 @@ box::use(
 # Trimesters are bars on a calendar axis, one row per trimester in lead order.
 # Bars are filled by the class of the average return period of the anomaly
 # (`palette_seas5_anomaly$rp_fill()`): orange for dry, blue for wet, neutral
-# below the signal threshold. The first alerting trimester, which the alert
+# below the signal threshold. A trimester firing both dry and wet is one bar
+# split between the two. The first alerting trimester, which the alert
 # reports and the map shows, is ringed and carries a note. Trimesters that are not assessed are
 # empty dashed boxes, labelled as off season or as having no in-season
 # admin unit with acceptable skill.
@@ -60,12 +61,17 @@ en_dash <- "\u2013"
 #' @export
 plot <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
   df_plot <- df_alerts |>
+    dplyr$left_join(
+      alert_seas5_anomaly$alert_directions(df_wrangled, collapse = " and "),
+      by = c("iso3", "date")
+    ) |>
     dplyr$mutate(
       title = paste0(
-        "Unusually ", direction, " ",
+        "Unusually ", directions, " ",
         season_range(alert_seas5_anomaly$trimester_start(date, lead)),
         " season forecast"
-      )
+      ),
+      directions = NULL
     )
 
   create_images$create_images(
@@ -110,6 +116,9 @@ season_range <- function(start) {
 
 #' Summarise the issuance to one row per trimester
 #'
+#' A trimester firing in both directions has two rows, dry then wet, each with
+#' the average return period in its direction.
+#'
 #' Averages `forecast_mm`, `hist_mean_mm` and the dry and wet
 #' return periods across the assessed admin 1 units of each trimester (in their
 #' rainy season with acceptable skill, see `alert_seas5_anomaly$unit_assessed()`),
@@ -139,8 +148,6 @@ summarise_trimesters <- function(df_wrangled) {
   df_alerting <- df_issuance |>
     alert_seas5_anomaly$signal_shares() |>
     dplyr$filter(frac_qualifying >= alert_seas5_anomaly$seas5_frac_units) |>
-    # a trimester firing in both directions keeps the larger share
-    dplyr$arrange(dplyr$desc(frac_qualifying), direction) |>
     dplyr$distinct(trimester, alert_direction = direction)
 
   df_issuance |>
@@ -165,6 +172,7 @@ summarise_trimesters <- function(df_wrangled) {
       assessed = dplyr$first(assessed),
       .groups = "drop"
     ) |>
+    # two rows for a trimester firing in both directions
     dplyr$left_join(df_alerting, by = "trimester") |>
     dplyr$mutate(
       alerting = !is.na(alert_direction),
@@ -174,7 +182,7 @@ summarise_trimesters <- function(df_wrangled) {
       ),
       rp = dplyr$if_else(direction == "dry", dry_rp, wet_rp)
     ) |>
-    dplyr$arrange(lead)
+    dplyr$arrange(lead, direction)
 }
 
 #' Plot SEAS5 anomaly data for a single country
@@ -182,7 +190,8 @@ summarise_trimesters <- function(df_wrangled) {
 #' Lead-time timeline of the trimesters of the issuance. Every trimester is a
 #' bar spanning its months, from the issuance at the top to the longest lead at
 #' the bottom, coloured by the class of the average return period of its
-#' anomaly over the assessed admin units and labelled with it. The first
+#' anomaly over the assessed admin units and labelled with it. A trimester
+#' firing both dry and wet is split in two halves, dry then wet. The first
 #' trimester in which the signal fires, the one the alert reports, is ringed
 #' and has a note pointing to the map.
 #' Trimesters not assessed are empty dashed boxes, labelled as off season or
@@ -201,7 +210,7 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
     dplyr$mutate(
       start = alert_seas5_anomaly$trimester_start(date, lead),
       end = alert_seas5_anomaly$trimester_start(date, lead + 3L),
-      ymax = rev(seq_along(lead)),
+      ymax = dplyr$dense_rank(dplyr$desc(lead)),
       ymin = ymax - row_height,
       chosen = trimester == alert$trimester & season_year == alert$season_year,
       fill = palette_seas5_anomaly$rp_fill(direction, rp),
@@ -221,7 +230,16 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
         "Roboto"
       ),
       label_size = style_seas5_anomaly$px_text(dplyr$if_else(assessed, 13, 12))
+    ) |>
+    # the rows of a trimester share its bar in equal parts
+    dplyr$mutate(
+      bar_start = start + (end - start) * (dplyr$row_number() - 1) / dplyr$n(),
+      bar_end = start + (end - start) * dplyr$row_number() / dplyr$n(),
+      .by = lead
     )
+  signals <- df_wrangled |>
+    dplyr$filter(date == max(date)) |>
+    alert_seas5_anomaly$alert_signals()
   x_end <- max(df_bars$end)
   y_bottom <- min(df_bars$ymin)
   y_top <- max(df_bars$ymax)
@@ -237,6 +255,7 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
     )
   df_ring <- df_bars |>
     dplyr$filter(chosen) |>
+    dplyr$distinct(lead, .keep_all = TRUE) |>
     dplyr$mutate(
       ring_start = start - ring_offset * x_pixel,
       ring_end = end + ring_offset * x_pixel,
@@ -263,6 +282,13 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
         " in-season admin units with acceptable skill forecast a 1-in-",
         alert_seas5_anomaly$seas5_rp_years, "-year ", alert$direction,
         " season or rarer",
+        if (nrow(signals) > 1) {
+          paste0(
+            ", and ", signals$n_qualifying[-1], " of ", signals$n_units[-1],
+            " a ", signals$direction[-1], " one",
+            collapse = ""
+          )
+        },
         dplyr$if_else(alert$few_units, " · very few admin units in season", "")
       ),
       width = 85
@@ -302,7 +328,7 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
     gg$geom_rect(
       data = dplyr$filter(df_bars, assessed),
       mapping = gg$aes(
-        xmin = start, xmax = end, ymin = ymin, ymax = ymax, fill = fill
+        xmin = bar_start, xmax = bar_end, ymin = ymin, ymax = ymax, fill = fill
       )
     ) +
     gg$annotate(
@@ -325,7 +351,7 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
     ) +
     gg$geom_text(
       mapping = gg$aes(
-        x = start + (end - start) / 2,
+        x = bar_start + (bar_end - bar_start) / 2,
         y = (ymin + ymax) / 2,
         label = label,
         colour = label_colour,

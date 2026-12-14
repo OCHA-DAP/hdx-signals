@@ -2,7 +2,8 @@ box::use(
   dplyr,
   glue,
   purrr,
-  scales
+  scales,
+  tidyr
 )
 
 box::use(
@@ -28,7 +29,8 @@ headline_units <- 2L
 # end of the headline when the source has no names for the admin units
 headline_no_units <- ", in most admin units in season"
 
-# first word of the headline, by direction of the alert
+# first words of the headline, by direction of the alert; the second
+# direction of an alert firing in both follows in lower case
 headline_directions <- c(dry = "Drier", wet = "Wetter")
 
 # the summary restates a short structured input, which needs little reasoning:
@@ -47,8 +49,10 @@ summary_timeout <- 90
 #' alerts and wrangled data of the alerting country. The summaries of all
 #' alerts are requested at the same time. The headline needs no model: it is
 #' built by `headline()` from the direction, season and strongest admin units
-#' of the signal, so all headlines have the same form. The input and outputs
-#' are logged with `track_summary_input`.
+#' of the signal, so all headlines have the same form. When the alert
+#' trimester fires both dry and wet (see `alert_seas5_anomaly$alert_signals()`),
+#' the input, the headline and the admin units cover both directions. The
+#' input and outputs are logged with `track_summary_input`.
 #'
 #' @param df_alerts Data frame of alerts, with `location` and the signal columns
 #'     carried by `alert_seas5_anomaly$alert()`
@@ -61,11 +65,20 @@ summary_timeout <- 90
 summary <- function(df_alerts, df_wrangled, df_raw) {
   prompts <- get_prompts$get_prompts(seas5_anomaly, c("long", "system"))
   alerts <- split(df_alerts, seq_len(nrow(df_alerts)))
-  units <- purrr$map(alerts, strongest_units, df_wrangled = df_wrangled)
+  df_signals <- alert_seas5_anomaly$alert_signals(df_wrangled)
+  signals <- purrr$map(
+    alerts, \(alert) dplyr$filter(df_signals, iso3 == alert$iso3, date == alert$date)
+  )
+  units <- purrr$map2(
+    alerts, signals,
+    \(alert, signal) strongest_units(alert, df_wrangled, signal$direction)
+  )
 
   df_summary <- df_alerts |>
     dplyr$mutate(
-      info = purrr$map2_chr(alerts, units, alert_info, df_wrangled = df_wrangled),
+      info = purrr$pmap_chr(
+        list(alerts, units, signals), alert_info, df_wrangled = df_wrangled
+      ),
       summary_long = python_setup$get_summaries_r( # nolint: box_usage_linter.
         system_prompt = prompts$system,
         user_prompt = prompts$long,
@@ -73,7 +86,9 @@ summary <- function(df_alerts, df_wrangled, df_raw) {
         reasoning_effort = summary_effort,
         timeout = summary_timeout
       ),
-      summary_short = headline(direction, date, lead, purrr$map(units, "name")),
+      summary_short = headline(
+        purrr$map(signals, "direction"), date, lead, purrr$map(units, "name")
+      ),
       summary_source = "ECMWF SEAS5 seasonal forecasts",
       # deterministic caveat so it never depends on the model keeping it
       summary_long = dplyr$if_else(
@@ -147,7 +162,8 @@ trimester_months <- function(date, lead) {
 #' <one or two admin units>"`, short so the list of locations does not repeat
 #' "unusually dry" or "unusually wet" on every line.
 #'
-#' @param direction Direction of the alert, `"dry"` or `"wet"`
+#' @param directions List with, for each alert, its directions: `"dry"`,
+#'     `"wet"` or both, giving `"Drier and wetter"`
 #' @param date Date of the issuance
 #' @param lead Months between the issuance and the start of the trimester
 #' @param unit_names List with, for each alert, the names of its admin units
@@ -156,34 +172,49 @@ trimester_months <- function(date, lead) {
 #'
 #' @returns Character vector, e.g. `"Drier November to January forecast,
 #'     strongest in Cortes and Atlantida"`
-headline <- function(direction, date, lead, unit_names) {
+headline <- function(directions, date, lead, unit_names) {
+  first_words <- purrr$map_chr(directions, \(direction) {
+    words <- headline_directions[direction]
+    paste(c(words[1], tolower(words[-1])), collapse = " and ")
+  })
   named <- unit_names |>
     purrr$map(stats::na.omit) |>
     purrr$map(utils::head, n = headline_units) |>
     purrr$map_chr(paste, collapse = " and ")
   paste0(
-    headline_directions[direction], " ", season_months(date, lead), " forecast",
+    first_words, " ", season_months(date, lead), " forecast",
     dplyr$if_else(named == "", headline_no_units, paste0(", strongest in ", named))
   )
 }
 
 #' Admin units with the strongest anomaly of an alert
 #'
-#' The `max_units` admin units qualifying for the trimester and direction of
-#' the alert with the largest return period. An alert has at least one.
+#' The `max_units` admin units qualifying for the trimester of the alert, in
+#' any of its directions, with the largest return period. An alert has at
+#' least one.
 #'
 #' @param alert Single-row alerts data frame
 #' @param df_wrangled Wrangled data frame
+#' @param directions Directions of the alert, `"dry"`, `"wet"` or both
 #'
-#' @returns Data frame with the `name` and return period `rp` of the admin
-#'     units, strongest first
-strongest_units <- function(alert, df_wrangled) {
+#' @returns Data frame with the `name`, return period `rp` and `direction` of
+#'     the admin units, strongest first
+strongest_units <- function(alert, df_wrangled, directions = alert$direction) {
   df_wrangled |>
     dplyr$filter(iso3 == alert$iso3, date == alert$date, trimester == alert$trimester) |>
-    dplyr$mutate(rp = if (alert$direction == "dry") dry_rp else wet_rp) |>
-    dplyr$filter(alert_seas5_anomaly$unit_qualifies(rp, pearson_r, in_season_flat)) |>
+    tidyr$pivot_longer(
+      cols = c(dry_rp, wet_rp),
+      names_to = "direction",
+      names_pattern = "(dry|wet)_rp",
+      values_to = "rp"
+    ) |>
+    dplyr$filter(
+      direction %in% directions,
+      alert_seas5_anomaly$unit_qualifies(rp, pearson_r, in_season_flat)
+    ) |>
     dplyr$slice_max(rp, n = max_units, with_ties = FALSE) |>
-    dplyr$select(name, rp)
+    dplyr$select(name, rp, direction) |>
+    as.data.frame()
 }
 
 #' Caveat for signals resting on few assessed admin units
@@ -203,7 +234,8 @@ few_units_caveat <- function(n_units) {
 #' Describe an alert for the summariser
 #'
 #' Builds the plain-text input for the AI summary of one alert: the signal
-#' (share of admin units, direction, trimester), the outlook for every
+#' (share of admin units, direction, trimester), once per direction when the
+#' alert trimester fires both dry and wet, the outlook for every
 #' forecast trimester from `plot_seas5_anomaly$summarise_trimesters()` and the
 #' admin units with the strongest anomaly.
 #' Trimesters are named by their months with `trimester_months()`, as in the
@@ -211,10 +243,12 @@ few_units_caveat <- function(n_units) {
 #'
 #' @param alert Single-row alerts data frame
 #' @param units Admin units of the alert from `strongest_units()`
+#' @param signals Signals of the alert trimester, one row per direction, from
+#'     `alert_seas5_anomaly$alert_signals()`
 #' @param df_wrangled Wrangled data frame
 #'
 #' @returns Character string
-alert_info <- function(alert, units, df_wrangled) {
+alert_info <- function(alert, units, signals, df_wrangled) {
   df_country <- dplyr$filter(df_wrangled, iso3 == alert$iso3, date == alert$date)
 
   trimester_lines <- df_country |>
@@ -235,35 +269,48 @@ alert_info <- function(alert, units, df_wrangled) {
     ) |>
     dplyr$pull(line)
 
-  unit_line <- paste0(units$name, " (", summary_rp(units$rp), " years)", collapse = ", ")
+  both <- nrow(signals) > 1
+  unit_line <- paste0(
+    units$name, " (", summary_rp(units$rp), " years",
+    if (both) paste0(", ", units$direction), ")",
+    collapse = ", "
+  )
+  months <- trimester_months(alert$date, alert$lead)
 
-  paste(
+  # one line per element; the line on both directions is left out otherwise
+  lines <- c(
     glue$glue(
       "Seasonal rainfall forecast for {alert$location}, ECMWF SEAS5 issued ",
       "{format(alert$date, '%B %Y')}."
     ),
     glue$glue(
-      "Signal: {alert$n_qualifying} of the {alert$n_units} admin units in ",
+      "Signal: {signals$n_qualifying} of the {signals$n_units} admin units in ",
       "season with at least moderate forecast skill ({share}) forecast an ",
-      "unusually {alert$direction} {alert_months} rainy ",
+      "unusually {signals$direction} {alert_months} rainy ",
       "season, a 1-in-{rp_years}-year occurrence or rarer.",
-      share = scales$label_percent(accuracy = 1)(alert$value),
+      share = scales$label_percent(accuracy = 1)(signals$frac_qualifying),
       rp_years = alert_seas5_anomaly$seas5_rp_years,
-      alert_months = trimester_months(alert$date, alert$lead)
+      alert_months = months
     ),
+    if (both) {
+      paste(
+        "The signal fires in both directions: part of the admin units is",
+        "forecast unusually dry and part unusually wet for the same season."
+      )
+    },
     paste(
       "Outlook by trimester (mean over the admin units in season with",
       "acceptable forecast skill, or over the in-season or all units when none",
       "is; forecast vs historical average rainfall; average return period of",
       "the anomaly):"
     ),
-    paste(trimester_lines, collapse = "\n"),
+    trimester_lines,
     glue$glue(
       "Admin units with the strongest anomaly for {alert_months}, ",
       "with return period: {units}.",
       units = unit_line,
-      alert_months = trimester_months(alert$date, alert$lead)
-    ),
-    sep = "\n"
+      alert_months = months
+    )
   )
+  paste(lines, collapse = "\n")
 }
