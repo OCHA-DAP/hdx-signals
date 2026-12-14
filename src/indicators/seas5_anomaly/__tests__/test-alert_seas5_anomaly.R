@@ -89,3 +89,17 @@ test_that("a tie on lead and share goes to the dry signal", {
   df <- make_unit("ETH", "2027-07-01", "JAS", 2026, 0, dry_rp = 10, wet_rp = 10)
   expect_equal(alert(df)$direction, "dry")
 })
+
+test_that("the alert trimester can fire in both directions", {
+  df <- rbind(
+    # half of the units dry and half wet in the first firing trimester
+    make_unit("GUY", "2026-12-01", "AMJ", 2027, 4),
+    make_unit("GUY", "2026-12-01", "AMJ", 2027, 4, dry_rp = 1, wet_rp = 10),
+    # a later trimester firing wet does not add a direction to the alert
+    make_unit("ETH", "2026-12-01", "DJF", 2026, 0),
+    make_unit("ETH", "2026-12-01", "JFM", 2027, 1, dry_rp = 1, wet_rp = 10)
+  )
+  directions <- alert_directions(df)
+  expect_equal(directions$iso3, c("ETH", "GUY"))
+  expect_equal(directions$directions, list("dry", c("dry", "wet")))
+})

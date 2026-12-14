@@ -1,4 +1,6 @@
 # Changes
+## 0.7.0.6 (14 December 2026)
+- When the alert trimester of `seas5_anomaly` fires both dry and wet, half of the assessed admin units qualifying each way, the country map shows both on one image: each unit is coloured in the direction of its larger return period, the legend has the dry and the wet scale and the title reads "unusually dry or wet". Before, the map only showed the direction of the alert, dry on a tie, so the wet units were grey (Guyana, December 2026 issuance). Maps of trimesters firing in one direction are unchanged. `alert_seas5_anomaly$alert_directions()` gives the directions of the alert trimester and `palette_seas5_anomaly$unit_fill()` the colour of a unit.
 ## 0.7.0.5 (9 December 2026)
 - The `monitor_seas5_anomaly` workflow gives the monitoring script 60 minutes instead of 20. The run of 8 December needed about 18 minutes, and the manual run of 9 December was cut off by the 20 minute timeout.
 ## 0.7.0.4 (9 December 2026)

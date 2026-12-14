@@ -185,6 +185,27 @@ rp_fill <- function(direction, rp) {
   ))
 }
 
+#' Colour of an admin unit on the map
+#'
+#' @param direction Direction of the unit's anomaly, `"dry"` or `"wet"`
+#' @param class Class of the unit, from `unit_class()`
+#'
+#' @returns Character vector of colours: the one of the class in the
+#'     direction, or `unassessed_fill` for off-season and low-skill units
+#'
+#' @export
+unit_fill <- function(direction, class) {
+  class <- as.character(class)
+  dplyr$coalesce(
+    dplyr$if_else(
+      direction == "dry",
+      unname(class_fills("dry")[class]),
+      unname(class_fills("wet")[class])
+    ),
+    unassessed_fill
+  )
+}
+
 #' Class of an admin unit for the map legend
 #'
 #' Units outside their rainy season are `off_season_label`. Of the in-season

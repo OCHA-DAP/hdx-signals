@@ -174,6 +174,26 @@ monthly_signals <- function(df_wrangled) {
     dplyr$distinct(iso3, date, .keep_all = TRUE)
 }
 
+#' Directions in which the alert trimester of each country and issuance fires
+#'
+#' The alert of `monthly_signals()` reports one direction, but its trimester,
+#' the firing one with the shortest lead, can fire both dry and wet when half
+#' of the assessed units qualify each way. The map then shows both.
+#'
+#' @param df_wrangled Wrangled data frame
+#'
+#' @returns Data frame with `iso3`, `date` and the list column `directions`,
+#'     each element `"dry"`, `"wet"` or `c("dry", "wet")`
+#'
+#' @export
+alert_directions <- function(df_wrangled) {
+  df_wrangled |>
+    firing_signals() |>
+    dplyr$group_by(iso3, date) |>
+    dplyr$filter(lead == min(lead)) |>
+    dplyr$summarise(directions = list(sort(direction)), .groups = "drop")
+}
+
 #' Creates SEAS5 anomaly alerts dataset
 #'
 #' Dry and wet are a single indicator, `seas5_anomaly`, with at most one alert
