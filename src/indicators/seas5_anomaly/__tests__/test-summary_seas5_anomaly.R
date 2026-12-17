@@ -58,7 +58,7 @@ test_that("strongest_units keeps the qualifying units of the alert, rarest first
   )
   alert <- data.frame(iso3 = "HND", date = as.Date("2026-11-01"), trimester = "NDJ", direction = "dry")
   expect_equal(
-    impl$strongest_units(alert, df_wrangled),
+    impl$strongest_units(alert, df_wrangled, "dry"),
     data.frame(name = c("Atlantida", "Cortes"), rp = c(12, 8), direction = "dry")
   )
 })
@@ -74,7 +74,7 @@ test_that("strongest_units covers both directions of an alert firing in both", {
     pearson_r = c(0.34, 0.31, 0.26),
     in_season_flat = TRUE
   )
-  alert <- data.frame(iso3 = "GUY", date = as.Date("2026-12-01"), trimester = "AMJ", direction = "dry")
+  alert <- data.frame(iso3 = "GUY", date = as.Date("2026-12-01"), trimester = "AMJ", direction = "both")
   expect_equal(
     impl$strongest_units(alert, df_wrangled, c("dry", "wet")),
     data.frame(

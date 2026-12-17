@@ -176,10 +176,10 @@ monthly_signals <- function(df_wrangled) {
 
 #' Signals of the alert trimester of each country and issuance
 #'
-#' The alert of `monthly_signals()` reports one direction, but its trimester,
-#' the firing one with the shortest lead, can fire both dry and wet when half
-#' of the assessed units qualify each way. The title, images and summary of
-#' the alert then cover both.
+#' The alert trimester, the firing one with the shortest lead, can fire both
+#' dry and wet when half of the assessed units qualify each way. The alert
+#' then has the direction `"both"` and its title, images and summary cover
+#' the two signals.
 #'
 #' @param df_wrangled Wrangled data frame
 #'
@@ -239,8 +239,12 @@ title_shares <- function(frac_qualifying, direction) {
 #' per country and issuance month (see `monthly_signals()`). Signals resting on
 #' fewer than `seas5_min_units` assessed units still fire but are flagged with
 #' `few_units`, which the title and the summary caveat. When the alert
-#' trimester fires in both directions (see `alert_signals()`), the title gives
-#' the share of each. The chosen `direction`,
+#' trimester fires dry and wet (see `alert_signals()`), `direction` is
+#' `"both"`, the title gives the share of each and `value`, `n_qualifying`
+#' are those of one direction, half of the assessed units. `rp` is the average
+#' return period of the rarer of the two signals and `rp_direction` its
+#' direction, `"dry"` or `"wet"`, which colours the country on the global map;
+#' with one signal it equals `direction`. The chosen `direction`,
 #' `trimester`, `season_year`, `lead`, unit counts, average return period `rp`
 #' and `few_units` are carried alongside the required alert columns.
 #'
@@ -257,7 +261,14 @@ alert <- function(df_wrangled) {
     dplyr$filter(date >= seas5_first_issuance) |>
     alert_signals() |>
     dplyr$group_by(iso3, date) |>
-    dplyr$mutate(shares = title_shares(frac_qualifying, direction)) |>
+    dplyr$mutate(
+      shares = title_shares(frac_qualifying, direction),
+      # the rarer signal, which colours the country on the global map
+      rarest = which.max(rp),
+      rp_direction = direction[rarest],
+      rp = rp[rarest],
+      direction = if (dplyr$n() > 1) "both" else direction
+    ) |>
     dplyr$slice(1) |>
     dplyr$ungroup() |>
     dplyr$transmute(
@@ -275,6 +286,7 @@ alert <- function(df_wrangled) {
       n_units,
       n_qualifying,
       rp,
+      rp_direction,
       few_units,
       title = paste0(
         shares, " ", trimester, " ", season_year, " season (1-in-", seas5_rp_years,

@@ -199,7 +199,7 @@ headline <- function(directions, date, lead, unit_names) {
 #'
 #' @returns Data frame with the `name`, return period `rp` and `direction` of
 #'     the admin units, strongest first
-strongest_units <- function(alert, df_wrangled, directions = alert$direction) {
+strongest_units <- function(alert, df_wrangled, directions) {
   df_wrangled |>
     dplyr$filter(iso3 == alert$iso3, date == alert$date, trimester == alert$trimester) |>
     tidyr$pivot_longer(

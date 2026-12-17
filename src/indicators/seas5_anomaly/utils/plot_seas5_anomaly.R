@@ -278,9 +278,10 @@ seas5_anomaly_plot <- function(df_wrangled, df_raw, title, date, alert) {
   subtitle <- paste(
     strwrap(
       paste0(
-        alert$location, " · ", alert$n_qualifying, " of ", alert$n_units,
+        alert$location, " · ", signals$n_qualifying[1], " of ",
+        signals$n_units[1],
         " in-season admin units with acceptable skill forecast a 1-in-",
-        alert_seas5_anomaly$seas5_rp_years, "-year ", alert$direction,
+        alert_seas5_anomaly$seas5_rp_years, "-year ", signals$direction[1],
         " season or rarer",
         if (nrow(signals) > 1) {
           paste0(

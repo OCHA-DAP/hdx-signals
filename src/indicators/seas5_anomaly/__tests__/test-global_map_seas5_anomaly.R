@@ -20,7 +20,7 @@ make_world <- function(iso3) {
 
 make_alerts <- function(iso3, date, direction, lead, rp = 7) {
   data.frame(
-    iso3 = iso3, date = as.Date(date), direction = direction, lead = lead, rp = rp
+    iso3 = iso3, date = as.Date(date), rp_direction = direction, lead = lead, rp = rp
   )
 }
 
