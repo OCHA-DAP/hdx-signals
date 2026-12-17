@@ -52,7 +52,9 @@ stripe_spacing <- 6
 #' Map SEAS5 anomaly
 #'
 #' Maps the admin 1 units alerting for the country's firing trimester, coloured
-#' by the return period of the forecast anomaly in the signal direction.
+#' by the return period of the forecast anomaly in the signal direction, or in
+#' both directions when the trimester fires dry and wet (see
+#' `alert_seas5_anomaly$alert_signals()`).
 #'
 #' @param df_alerts Data frame of alerts
 #' @param df_wrangled Wrangled data frame
@@ -62,15 +64,20 @@ stripe_spacing <- 6
 #' @export
 map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
   df_map <- df_alerts |>
+    dplyr$left_join(
+      alert_seas5_anomaly$alert_directions(df_wrangled, collapse = " or "),
+      by = c("iso3", "date")
+    ) |>
     dplyr$mutate(
       # two lines so the title fits the narrower map canvases
       title = paste0(
-        "Admin units forecasted as unusually\n", direction, " in the ",
+        "Admin units forecasted as unusually\n", directions, " in the ",
         plot_seas5_anomaly$season_range(
           alert_seas5_anomaly$trimester_start(date, lead)
         ),
         " season"
-      )
+      ),
+      directions = NULL
     )
 
   create_images$create_images(
@@ -88,11 +95,14 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
 #' Map SEAS5 anomaly data for a single country
 #'
 #' Recomputes the alert of the latest issuance up to the alert date with
-#' `alert_seas5_anomaly$monthly_signals()`: when several trimesters meet the
+#' `alert_seas5_anomaly$alert_signals()`: when several trimesters meet the
 #' signal threshold, only the first, the one of the alert, is mapped. Shades
 #' every admin 1 unit
 #' that qualifies for that trimester and direction by its return period class,
-#' using the direction's colours from `palette_seas5_anomaly`. Units
+#' using the direction's colours from `palette_seas5_anomaly`. When the
+#' trimester fires both dry and wet, one map shows both: each unit is shaded in
+#' the direction of its larger return period and the legend has both scales.
+#' Units
 #' outside their rainy season for that trimester are white; in-season
 #' units with low skill are white with light hatching whatever their return
 #' period, and assessed units below the return period threshold take the
@@ -111,7 +121,9 @@ map <- function(df_alerts, df_wrangled, df_raw, preview = FALSE) {
 seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
   iso3 <- unique(df_wrangled$iso3)
   df_issuance <- dplyr$filter(df_wrangled, date == max(date))
-  signal <- alert_seas5_anomaly$monthly_signals(df_issuance)
+  signals <- alert_seas5_anomaly$alert_signals(df_issuance)
+  signal <- signals[1, ]
+  both <- nrow(signals) > 1
 
   sf_adm1 <- tryCatch(
     download_shapefile$download_shapefile(
@@ -130,8 +142,16 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
   df_units <- df_issuance |>
     dplyr$filter(trimester == signal$trimester) |>
     dplyr$mutate(
-      rp = if (signal$direction == "dry") dry_rp else wet_rp,
-      rp_class = palette_seas5_anomaly$unit_class(rp, pearson_r, in_season_flat)
+      unit_direction = if (both) {
+        dplyr$if_else(
+          dplyr$coalesce(wet_rp, -Inf) > dplyr$coalesce(dry_rp, -Inf), "wet", "dry"
+        )
+      } else {
+        signal$direction
+      },
+      rp = dplyr$if_else(unit_direction == "dry", dry_rp, wet_rp),
+      rp_class = palette_seas5_anomaly$unit_class(rp, pearson_r, in_season_flat),
+      fill = palette_seas5_anomaly$unit_fill(unit_direction, rp_class)
     )
 
   sf_units <- sf_adm1 |>
@@ -159,12 +179,6 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
   ) |>
     sub(pattern = "; Boundaries", replacement = "\nBoundaries", fixed = TRUE)
 
-  class_fills <- c(
-    palette_seas5_anomaly$class_fills(signal$direction),
-    stats$setNames(
-      rep(palette_seas5_anomaly$unassessed_fill, 2), unassessed_classes
-    )
-  )
   unassessed_chip <- list(
     fill = palette_seas5_anomaly$unassessed_fill,
     border = palette_seas5_anomaly$chip_border
@@ -181,7 +195,7 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
     ) +
     ggpattern$geom_sf_pattern(
       data = sf_units,
-      mapping = gg$aes(fill = rp_class, pattern = rp_class, colour = border),
+      mapping = gg$aes(fill = fill, pattern = rp_class, colour = border),
       linewidth = style_seas5_anomaly$px_line(1, canvas_scale),
       pattern_fill = palette_seas5_anomaly$hatch_colour,
       pattern_colour = NA,
@@ -191,14 +205,14 @@ seas5_anomaly_map <- function(df_wrangled, df_raw, title, date) {
       pattern_units = "in",
       show.legend = FALSE
     ) +
-    gg$scale_fill_manual(values = class_fills) +
+    gg$scale_fill_identity() +
     gg$scale_colour_identity() +
     ggpattern$scale_pattern_manual(values = class_patterns) +
     # the same legend on every map, including the classes absent from this
     # country
     gg$guides(
       custom = style_seas5_anomaly$legend_guide(
-        direction = signal$direction,
+        direction = if (!both) signal$direction,
         extras = list(
           c(label = palette_seas5_anomaly$off_season_label, unassessed_chip),
           c(

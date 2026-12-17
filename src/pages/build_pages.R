@@ -48,8 +48,9 @@ title_direction <- "^Unusually (dry|wet) .*$"
 #' @param df_signals Data frame of approved signals, as in
 #'     `output/signals.parquet`
 #' @param df_ind Indicator mapping, as in `input/indicator_mapping.parquet`
-#' @param df_alerts Data frame of `seas5_anomaly` alerts with the `direction`
-#'     and `rp` of each `iso3` and `date`, used to colour the map
+#' @param df_alerts Data frame of `seas5_anomaly` alerts with the `rp` and
+#'     `rp_direction` of each `iso3` and `date`, used to colour the map: for an
+#'     alert firing both dry and wet they are those of the rarer signal
 #' @param sf_world Simple features of the world's countries, with the ISO3 code
 #'     in `ISO3CD` and the name in `ROMNAM`
 #' @param monitored ISO3 codes of the monitored countries
@@ -67,7 +68,7 @@ build_pages <- function(df_signals, df_ind, df_alerts, sf_world, monitored, dir)
   df_locations <- df_signals |>
     dplyr$filter(indicator_id == seas5_anomaly) |>
     dplyr$left_join(
-      dplyr$select(df_alerts, iso3, date, direction, rp),
+      dplyr$select(df_alerts, iso3, date, direction = rp_direction, rp),
       by = c("iso3", "date")
     ) |>
     dplyr$mutate(

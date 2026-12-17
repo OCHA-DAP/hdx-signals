@@ -58,3 +58,13 @@ test_that("a missing season flag counts as off season", {
     "Off season"
   )
 })
+
+test_that("units take the colour of their class in their direction", {
+  expect_equal(
+    palette_seas5_anomaly$unit_fill(
+      direction = c("dry", "wet", "dry", "wet", "dry"),
+      class = c("10–30", "10–30", "Under 5", "Low skill", "Off season")
+    ),
+    c("#D48F2A", "#1862D8", "#D8E0E1", "#FFFFFF", "#FFFFFF")
+  )
+})

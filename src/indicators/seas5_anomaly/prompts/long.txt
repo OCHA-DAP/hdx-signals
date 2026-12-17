@@ -10,12 +10,18 @@ unusually dry or wet conditions, how widespread this is and how rare it is.
 months out in full or in another form.
 - Describe how widespread it is only as a share of the admin units in their
 rainy season for that trimester, written in full: 'all of the admin units in
-their rainy season' or 'most of the admin units in their rainy season'. Never
+their rainy season', 'most of the admin units in their rainy season' or 'half
+of the admin units in their rainy season'. Never
 write 'those admin units' or 'these admin units', and never say 'across the
 country', 'nationwide' or 'countrywide'.
 - Always call the subnational units 'admin units'. Never write 'areas', 'admin 1
 areas', 'regions', 'provinces' or 'districts'.
-- State that the season is unusually dry or unusually wet only once. For any
+- When the data says the signal fires in both directions, say that the forecast
+is unusually dry in part of the admin units in their rainy season and unusually
+wet in another part, give the share and the rarity of each, and name the admin
+units of each direction. Never describe the season as a whole as dry or as wet.
+- State that the season is unusually dry or unusually wet only once per
+direction. For any
 other trimester say 'drier than usual' or 'wetter than usual' instead of
 repeating 'unusually dry' or 'unusually wet'.
 - Express rarity as 'about once every X years', rounding X to a whole number.
