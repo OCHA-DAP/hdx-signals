@@ -25,15 +25,22 @@ test_that("summary_rp does not give return periods above 30 years", {
 test_that("headline names the season and at most two admin units with a name", {
   expect_equal(
     impl$headline(
-      c("dry", "wet", "dry"),
-      as.Date(c("2026-11-01", "2026-10-01", "2026-11-01")),
-      c(0, 1, 0),
-      list(c("Cortes", "Atlantida", "Yoro"), c(NA, "Awdal"), c(NA_character_, NA))
+      list("dry", "wet", "dry", c("dry", "wet")),
+      as.Date(c("2026-11-01", "2026-10-01", "2026-11-01", "2026-12-01")),
+      c(0, 1, 0, 4),
+      list(
+        c("Cortes", "Atlantida", "Yoro"), c(NA, "Awdal"), c(NA_character_, NA),
+        c("Barima-Waini", "East Berbice-Corentyne")
+      )
     ),
     c(
       "Drier November to January forecast, strongest in Cortes and Atlantida",
       "Wetter November to January forecast, strongest in Awdal",
-      "Drier November to January forecast, in most admin units in season"
+      "Drier November to January forecast, in most admin units in season",
+      paste(
+        "Drier and wetter April to June forecast, strongest in Barima-Waini",
+        "and East Berbice-Corentyne"
+      )
     )
   )
 })
@@ -51,7 +58,29 @@ test_that("strongest_units keeps the qualifying units of the alert, rarest first
   )
   alert <- data.frame(iso3 = "HND", date = as.Date("2026-11-01"), trimester = "NDJ", direction = "dry")
   expect_equal(
-    impl$strongest_units(alert, df_wrangled),
-    data.frame(name = c("Atlantida", "Cortes"), rp = c(12, 8))
+    impl$strongest_units(alert, df_wrangled, "dry"),
+    data.frame(name = c("Atlantida", "Cortes"), rp = c(12, 8), direction = "dry")
+  )
+})
+
+test_that("strongest_units covers both directions of an alert firing in both", {
+  df_wrangled <- data.frame(
+    iso3 = "GUY",
+    date = as.Date("2026-12-01"),
+    trimester = "AMJ",
+    name = c("Barima-Waini", "East Berbice-Corentyne", "Potaro-Siparuni"),
+    dry_rp = c(1, 9.2, 1.1),
+    wet_rp = c(46, 1.1, 7.7),
+    pearson_r = c(0.34, 0.31, 0.26),
+    in_season_flat = TRUE
+  )
+  alert <- data.frame(iso3 = "GUY", date = as.Date("2026-12-01"), trimester = "AMJ", direction = "both")
+  expect_equal(
+    impl$strongest_units(alert, df_wrangled, c("dry", "wet")),
+    data.frame(
+      name = c("Barima-Waini", "East Berbice-Corentyne"),
+      rp = c(46, 9.2),
+      direction = c("wet", "dry")
+    )
   )
 })

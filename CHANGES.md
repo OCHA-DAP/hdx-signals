@@ -1,4 +1,11 @@
 # Changes
+## 0.7.0.6 (14 December 2026)
+- When the alert trimester of `seas5_anomaly` fires both dry and wet, half of the assessed admin units qualifying each way, the alert covers both directions instead of only the one it reports, dry on a tie (Guyana, December 2026 issuance). `alert_seas5_anomaly$alert_signals()` gives the signals of the alert trimester, one per direction. Alerts firing in one direction are unchanged.
+- The `direction` of such an alert is `"both"`, where it was `"dry"`. Its `rp` is the average return period of the rarer of the two signals and the new alert column `rp_direction` its direction, which equals `direction` for the other alerts. The global map of the campaign and the map of the web page colour the country by them, so by its rarer signal: Guyana is blue for a 1-in-24-year wet signal and was light orange for the 1-in-5-year dry one.
+- The country map shows both on one image: each unit is coloured in the direction of its larger return period (`palette_seas5_anomaly$unit_fill()`), the legend has the dry and the wet scale and the title reads "unusually dry or wet". Before, the wet units were grey.
+- The alert title gives the share of each direction, the plot title reads "Unusually dry and wet" and its subtitle gives both counts.
+- On the trimester plot, a trimester firing in both directions is one bar split in a dry and a wet half, each with its average return period. It was drawn as two full bars on two rows.
+- The headline starts with "Drier and wetter" and names the strongest admin units of either direction. The summariser input has one signal line per direction and the direction of each admin unit, and `prompts/long.txt` asks for the share, rarity and admin units of each direction.
 ## 0.7.0.5 (9 December 2026)
 - The `monitor_seas5_anomaly` workflow gives the monitoring script 60 minutes instead of 20. The run of 8 December needed about 18 minutes, and the manual run of 9 December was cut off by the 20 minute timeout.
 ## 0.7.0.4 (9 December 2026)

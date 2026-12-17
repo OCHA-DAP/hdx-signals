@@ -58,7 +58,7 @@ df_signals <- rbind(
 df_alerts <- data.frame(
   iso3 = c("ETH", "FRA"),
   date = as.Date("2026-11-01"),
-  direction = c("dry", "wet"),
+  rp_direction = c("dry", "wet"),
   rp = c(46, 2)
 )
 

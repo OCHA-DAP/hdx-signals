@@ -154,7 +154,9 @@ world_y_limits <- function() {
 #' are filled by the class of the average return period of the alert, in the
 #' colours of the country plot (`palette_seas5_anomaly$rp_fill()`): orange
 #' when dry, blue when wet, darker when rarer, and the neutral colour when
-#' the average is below the signal threshold. Monitored countries without an
+#' the average is below the signal threshold. A country whose alert fires
+#' both dry and wet takes the colour of the rarer of the two signals
+#' (`rp_direction`). Monitored countries without an
 #' alert (forecast not unusual, low skill or off season) take the same
 #' neutral colour, and countries that are not monitored are white. A
 #' country has one alert per issuance, on the first trimester meeting the
@@ -162,7 +164,7 @@ world_y_limits <- function() {
 #' alerts from several issuances, the latest is shown. Antarctica and the
 #' polar oceans are left out.
 #'
-#' @param df_alerts Data frame of alerts, with `iso3`, `date`, `direction`,
+#' @param df_alerts Data frame of alerts, with `iso3`, `date`, `rp_direction`,
 #'     `rp` and `lead`
 #' @param sf_world Simple features of the world's countries, with the ISO3 code
 #'     in `ISO3CD`
@@ -177,7 +179,7 @@ seas5_anomaly_global_map <- function(df_alerts, sf_world, data_source, monitored
     dplyr$slice_max(date, by = iso3, with_ties = FALSE) |>
     dplyr$transmute(
       ISO3CD = iso3,
-      fill = palette_seas5_anomaly$rp_fill(direction, rp)
+      fill = palette_seas5_anomaly$rp_fill(rp_direction, rp)
     )
 
   sf_map <- world_projected(sf_world)
