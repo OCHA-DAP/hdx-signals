@@ -1,4 +1,7 @@
 # Changes
+## 0.7.0.7 (17 December 2026)
+- `update_az_file()` no longer connects to the Azure container when `HS_LOCAL` is `TRUE`, so a local run does not need the `DSCI_AZ_BLOB_*` keys to write a file (#257).
+- `read_az_file()` and `update_az_file()` silence the AzureStor progress bar with the `azure_storage_progress_bar` option instead of wrapping the transfer in `capture.output()` (#281).
 ## 0.7.0.5 (9 December 2026)
 - The `monitor_seas5_anomaly` workflow gives the monitoring script 60 minutes instead of 20. The run of 8 December needed about 18 minutes, and the manual run of 9 December was cut off by the 20 minute timeout.
 ## 0.7.0.4 (9 December 2026)

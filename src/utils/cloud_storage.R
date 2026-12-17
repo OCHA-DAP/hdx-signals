@@ -4,7 +4,6 @@ box::use(
   az = AzureStor,
   glue,
   rlang,
-  utils,
   sf,
   tools,
   readr,
@@ -47,15 +46,11 @@ read_az_file <- function(name, container = c("prod", "dev", "wfp", "projects")) 
   fileext <- tools$file_ext(name)
   tf <- tempfile(fileext = paste0(".", fileext))
 
-  # wrapping to suppress printing of progress bar
-  invisible(
-    utils$capture.output(
-      az$download_blob(
-        container = container,
-        src = name,
-        dest = tf
-      )
-    )
+  rlang$local_options(azure_storage_progress_bar = FALSE)
+  az$download_blob(
+    container = container,
+    src = name,
+    dest = tf
   )
 
   switch(fileext,
@@ -87,7 +82,8 @@ read_az_file_cached <- memoise$memoise(read_az_file)
 #' * GeoJSON: [sf::st_write()]
 #' * JSON: [jsonlite::write_json()]
 #'
-#' If `hs_local()`, the file is not uploaded to the container.
+#' If `hs_local()`, the file is not uploaded to the container and no connection
+#' to it is made, so no Azure access key is needed.
 #'
 #' @param df Data frame or simple features to save out.
 #' @param name Name of the file to write, including prefix (`input/` or `output/`)
@@ -100,7 +96,6 @@ read_az_file_cached <- memoise$memoise(read_az_file)
 #'
 #' @export
 update_az_file <- function(df, name, container = c("prod", "dev", "wfp", "projects")) {
-  container <- get_container(container)
   fileext <- tools$file_ext(name)
   tf <- tempfile(fileext = paste0(".", fileext))
 
@@ -120,14 +115,12 @@ update_az_file <- function(df, name, container = c("prod", "dev", "wfp", "projec
     return(invisible(NULL))
   }
 
-  # wrapping to suppress printing of progress bar
+  rlang$local_options(azure_storage_progress_bar = FALSE)
   invisible(
-    utils$capture.output(
-      az$upload_blob(
-        container = container,
-        src = tf,
-        dest = name
-      )
+    az$upload_blob(
+      container = get_container(container),
+      src = tf,
+      dest = name
     )
   )
 }
