@@ -18,7 +18,8 @@ test_that("test that read_az_file works properly", {
 })
 
 test_that("update_az_file works properly", {
-  stub(update_az_file, "get_container", \(x) x)
+  mock_get_container <- mock("prod", "dev")
+  stub(update_az_file, "get_container", mock_get_container)
   stub(update_az_file, "tempfile", \(fileext) paste0("file", fileext))
 
   mock_csv <- mock()
@@ -34,6 +35,7 @@ test_that("update_az_file works properly", {
   with_envvar(new = c(HS_LOCAL = TRUE), {
     update_az_file(df = mtcars, name = "a.csv", container = "prod")
     expect_called(mock_upload_blob, 0)
+    expect_called(mock_get_container, 0)
     expect_called(mock_csv, 1)
   })
 

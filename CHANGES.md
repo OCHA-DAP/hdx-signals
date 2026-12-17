@@ -1,4 +1,7 @@
 # Changes
+## 0.7.0.7 (17 December 2026)
+- `update_az_file()` no longer connects to the Azure container when `HS_LOCAL` is `TRUE`, so a local run does not need the `DSCI_AZ_BLOB_*` keys to write a file (#257).
+- `read_az_file()` and `update_az_file()` silence the AzureStor progress bar with the `azure_storage_progress_bar` option instead of wrapping the transfer in `capture.output()` (#281).
 ## 0.7.0.6 (14 December 2026)
 - When the alert trimester of `seas5_anomaly` fires both dry and wet, half of the assessed admin units qualifying each way, the alert covers both directions instead of only the one it reports, dry on a tie (Guyana, December 2026 issuance). `alert_seas5_anomaly$alert_signals()` gives the signals of the alert trimester, one per direction. Alerts firing in one direction are unchanged.
 - The `direction` of such an alert is `"both"`, where it was `"dry"`. Its `rp` is the average return period of the rarer of the two signals and the new alert column `rp_direction` its direction, which equals `direction` for the other alerts. The global map of the campaign and the map of the web page colour the country by them, so by its rarer signal: Guyana is blue for a 1-in-24-year wet signal and was light orange for the 1-in-5-year dry one.
