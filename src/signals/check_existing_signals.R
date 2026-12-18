@@ -25,6 +25,9 @@ box::use(
 #' not in `output/signals.parquet` file. This allows easy interactive development
 #' and testing.
 #'
+#' The files on Azure are listed and read when the function is called, not when
+#' the module is loaded, so the module can be loaded without Azure credentials.
+#'
 #' @param indicator_id ID of the indicator
 #' @param fn_signals File name of the Signals data
 #'
@@ -35,14 +38,17 @@ check_existing_signals <- function(indicator_id, fn_signals) {
     return(invisible(NULL))
   }
 
+  az_files <- cs$az_file_detect()
+
   check_ind_signals(
     indicator_id = indicator_id,
-    fn_signals = fn_signals
+    fn_signals = fn_signals,
+    az_files = az_files
   )
 
   check_overall_signals(
     indicator_id = indicator_id,
-    fn_signals = fn_signals
+    az_files = az_files
   )
 }
 
@@ -51,7 +57,11 @@ check_existing_signals <- function(indicator_id, fn_signals) {
 #' Checks the indicator signals file, `fn_signals`, and throws error if there
 #' are existing rows in `output/{indicator}/signals.parquet` file since that
 #' must be triaged before overwriting.
-check_ind_signals <- function(indicator_id, fn_signals) {
+#'
+#' @param indicator_id ID of the indicator
+#' @param fn_signals File name of the Signals data
+#' @param az_files Names of the files in the Azure container
+check_ind_signals <- function(indicator_id, fn_signals, az_files) {
   if (fn_signals %in% az_files) {
     num_ind_signals <- nrow(cs$read_az_file(fn_signals))
   } else {
@@ -84,11 +94,13 @@ check_ind_signals <- function(indicator_id, fn_signals) {
 #' or if there are existing signals for `indicator_id` and `HS_FIRST_RUN` is `TRUE`.
 #'
 #' These checks are not performed if `HS_DRY_RUN` is `TRUE`.
-check_overall_signals <- function(indicator_id, fn_signals) {
+#'
+#' @param indicator_id ID of the indicator
+#' @param az_files Names of the files in the Azure container
+check_overall_signals <- function(indicator_id, az_files) {
   # check number of confirmed signals already, doesn't matter for testing
-  # calculating at module level
   if ("output/signals.parquet" %in% az_files) {
-    num_signals <- df_signals |>
+    num_signals <- cs$read_az_file("output/signals.parquet") |>
       dplyr$filter(
         indicator_id == !!indicator_id
       ) |>
@@ -131,9 +143,4 @@ check_overall_signals <- function(indicator_id, fn_signals) {
       call. = FALSE
     )
   }
-}
-
-az_files <- cs$az_file_detect()
-if ("output/signals.parquet" %in% az_files) {
-  df_signals <- cs$read_az_file("output/signals.parquet")
 }

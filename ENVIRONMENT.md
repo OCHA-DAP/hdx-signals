@@ -90,7 +90,7 @@ primarily to provide access to APIs.
 ### `acled_conflict`
 
 - `ACLED_PASSWORD`: ACLED password to access ACLED data.
-- `ACLED_EMAIL_ADDRESS`: Email address used to register the key.
+- `ACLED_USERNAME`: Username (email address) of the ACLED account.
 
 ### `idmc_displacement_{shock}`
 

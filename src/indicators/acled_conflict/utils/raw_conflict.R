@@ -14,17 +14,15 @@ box::use(
 # Define the API and token URLs
 api_base_url <- "https://acleddata.com/api/acled/read?_format=json"
 token_url <- "https://acleddata.com/oauth/token"
-# Get credentials from environment variables
-username <- get_env$get_env("ACLED_USERNAME")
-password <- get_env$get_env("ACLED_PASSWORD")
-
 
 #' Download raw conflict data
 #'
 #' Downloads raw conflict data from the ACLED API. Uses the ACLED API,
-#' which requires the `ACLED_EMAIL_ADDRESS` and `ACLED_ACCESS_KEY` environment
-#' variables. No longer uses the `{acled.api}` package as the downloads were
-#' unsuccessful, so instead directly using `{httr2}` and the API endpoint.
+#' which requires the `ACLED_USERNAME` and `ACLED_PASSWORD` environment
+#' variables. They are read when the data is downloaded, not when the module is
+#' loaded, so the module can be loaded without them. No longer uses the
+#' `{acled.api}` package as the downloads were unsuccessful, so instead directly
+#' using `{httr2}` and the API endpoint.
 #'
 #' The downloaded data is stored on the Azure blob so we don't have to make multiple calls to
 #' the ACLED API in a single day. To reduce the size of the returned data, only
@@ -63,8 +61,8 @@ raw <- function() {
       ) |>
       httr2$req_oauth_password(
         client = httr2$oauth_client("acled", token_url),
-        username = username,
-        password = password
+        username = get_env$get_env("ACLED_USERNAME"),
+        password = get_env$get_env("ACLED_PASSWORD")
       ) |>
       httr2$req_perform() |>
       httr2$resp_body_json() |>
