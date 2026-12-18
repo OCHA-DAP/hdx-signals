@@ -1,4 +1,10 @@
 # Changes
+## 0.7.0.8 (18 December 2026)
+- The `Test HDX Signals` workflow runs every test folder in the repository. The tests of `src/signals`, `src/pages` and the `seas5_anomaly` indicator existed but were not run on pull requests. It now loads the `__tests__` module of each folder instead of running its `__init__.R`, which for an indicator generates signals; `TESTING.md` describes it (#110).
+- `caption()` reads `input/indicator_mapping.parquet` and `input/locations_metadata.parquet` on the first call that needs them, cached, instead of when `src/images/plots/caption.R` is loaded, so modules that import it can be loaded and tested without Azure credentials.
+- `python_setup.R` loads `azure_script.py` from a path relative to the module instead of the working directory, which `{testthat}` changes while running tests.
+- `src/email/README.md` explains the `_archive` and `_email` campaigns created for every signal and how they differ from the `ARCHIVE` triage command (#311).
+- The docstrings of `custom_segmentation.R` explain when recipients are found by interest or by tag, and how `HS_DRY_RUN` restricts them to contacts with the `hdx-signals-test` tag (#258). The archive segment ID in the `mc_archive_segment()` docstring is corrected to 25085. No change in behaviour.
 ## 0.7.0.7 (17 December 2026)
 - `update_az_file()` no longer connects to the Azure container when `HS_LOCAL` is `TRUE`, so a local run does not need the `DSCI_AZ_BLOB_*` keys to write a file (#257).
 - `read_az_file()` and `update_az_file()` silence the AzureStor progress bar with the `azure_storage_progress_bar` option instead of wrapping the transfer in `capture.output()` (#281).
