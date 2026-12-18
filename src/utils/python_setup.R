@@ -17,8 +17,9 @@ if (!is.na(python_path) && nzchar(python_path)) {
   )
 }
 
-# Load Python functions
-reticulate$source_python("src/python_scripts/azure_script.py")
+# Load Python functions, from a path relative to this module so that it does
+# not depend on the working directory, which `{testthat}` changes
+reticulate$source_python(box::file("..", "python_scripts", "azure_script.py"))
 
 #' @export
 get_summary_r <- function(system_prompt, user_prompt, info, location = NULL) {

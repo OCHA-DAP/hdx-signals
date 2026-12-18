@@ -11,7 +11,8 @@ box::use(
 #' Takes in an `indicator_id` and `iso3` code, and returns a caption based on these
 #' values. Indicator sourcing pulled from `input/indicator_mapping.parquet`. If
 #' `map` is true, then adds in boundary information from
-#' `input/locations_metadata.parquet`.
+#' `input/locations_metadata.parquet`. Both files are read on the first call
+#' that needs them and cached, so loading the module does not connect to Azure.
 #'
 #' @param indicator_id Indicator ID
 #' @param iso3 ISO3 code
@@ -29,8 +30,10 @@ caption <- function(
     map = FALSE,
     extra_boundary_source = NULL,
     extra_caption = NULL) {
+  df_ind <- cs$read_az_file_cached("input/indicator_mapping.parquet")
   ind_source <- df_ind$data_source[df_ind$indicator_id == indicator_id]
   if (map) {
+    df_metadata <- cs$read_az_file_cached("input/locations_metadata.parquet")
     map_source <- paste0(
       "; Boundaries - ",
       df_metadata$boundary_source[df_metadata$iso3 == iso3]
@@ -76,6 +79,3 @@ wrap_lines <- function(text) {
   lines <- strsplit(text, "\n", fixed = TRUE)[[1]]
   paste(unlist(lapply(lines, strwrap, width = caption_width)), collapse = "\n")
 }
-
-df_ind <- cs$read_az_file("input/indicator_mapping.parquet")
-df_metadata <- cs$read_az_file("input/locations_metadata.parquet")
