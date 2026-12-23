@@ -16,6 +16,7 @@ box::use(
 box::use(
   src/email/components/create_template,
   src/email/components/email_body,
+  src/email/mailchimp/campaigns,
   src/signals/create_campaigns,
   src/signals/delete_campaign_content,
   src/signals/template_data,
@@ -27,6 +28,7 @@ box::use(
 
 indicator_id <- "acaps_inform_severity"
 iso3 <- "BGD"
+signal_date <- as.Date("2026-12-01") # only this signal can be changed
 new_text <- paste(
   "The increase reflects ACAPS' bi-annual update of humanitarian access, part of the index's Operating",
   "environment component. Since mid-September, the suspension of biometric enrolment has prevented new",
@@ -40,9 +42,9 @@ fn_signals <- cs$signals_path(indicator_id, dry_run = FALSE)
 
 # 1. read the staged signals and add the text
 df_old <- cs$read_az_file(fn_signals)
-row <- which(df_old$iso3 == iso3)
+row <- which(df_old$iso3 == iso3 & df_old$date == signal_date)
 if (length(row) != 1) {
-  stop("Expected 1 staged signal for ", iso3, ", found ", length(row), ". Nothing changed.", call. = FALSE)
+  stop("Expected 1 staged signal for ", iso3, " on ", signal_date, ", found ", length(row), ". Nothing changed.", call. = FALSE)
 }
 if (is.na(df_old$summary_long[row])) {
   stop("The staged signal for ", iso3, " has no summary. Nothing changed.", call. = FALSE)
@@ -119,3 +121,14 @@ cs$update_az_file(df_new, fn_signals)
 cat("\nStaged signals updated. New archive draft: ", unique(sub("#.*$", "", df_new$campaign_url_archive)), "\n", sep = "")
 delete_campaign_content$delete_campaign_content(df_old[, id_cols])
 cat("\nOld drafts deleted. Nothing was sent.\n")
+
+# 5. read everything back to confirm what was saved
+df_saved <- cs$read_az_file(fn_signals)
+if (!isTRUE(all.equal(df_saved, df_new))) {
+  stop("The staged signals on Azure differ from what was written, please check them.", call. = FALSE)
+}
+cat("\nChecked: the staged signals on Azure match, with ", nrow(df_saved), " locations.\n", sep = "")
+for (id in unique(unlist(df_saved[, c("campaign_id_archive", "campaign_id_email")]))) {
+  info <- campaigns$mc_campaign_info(id)
+  cat("Draft: ", info$settings$title, " | status: ", info$status, " | subject: ", info$settings$subject_line, "\n", sep = "")
+}
