@@ -83,10 +83,10 @@ jobs:
               uses: ocha-dap/hdx-signals-actions@v3
 
             # One-off on this branch only: replaces the monitoring script
-            - name: Add text to the staged signal
+            - name: Change the staged headline
               if: env.PATCH_MODE != 'COUNT'
-              run: Rscript ./adhoc/add_text_to_staged_signal.R
+              run: Rscript ./adhoc/change_staged_headline.R
 
             - name: Count recipients
-              if: env.PATCH_MODE == 'COUNT'
+              if: env.PATCH_MODE != 'PREVIEW'
               run: Rscript ./adhoc/count_staged_recipients.R
