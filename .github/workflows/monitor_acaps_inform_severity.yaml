@@ -3,6 +3,13 @@ name: Monitor ACAPS Inform Severity
 on:
     workflow_dispatch:
       inputs:
+        PATCH_MODE:
+          required: true
+          type: choice
+          default: "PREVIEW"
+          options:
+            - "PREVIEW"
+            - "APPLY"
         HS_FIRST_RUN:
           required: true
           type: choice
@@ -40,6 +47,7 @@ jobs:
     run:
         runs-on: ubuntu-latest
         env:
+          PATCH_MODE: ${{ inputs.PATCH_MODE || 'PREVIEW' }}
           HS_EMAIL: ${{ secrets.HS_EMAIL}}
           HS_SURVEY_LINK: ${{ secrets.HS_SURVEY_LINK}}
           DSCI_AZ_BLOB_DEV_SAS_WRITE: ${{ secrets.DSCI_AZ_BLOB_DEV_SAS_WRITE }}
@@ -73,12 +81,6 @@ jobs:
             - name: Set up environment
               uses: ocha-dap/hdx-signals-actions@v3
 
-            - name: Run R monitoring script
-              uses: nick-fields/retry@v3
-              with:
-                max_attempts: 2
-                timeout_minutes: 50
-                retry_on: error
-                retry_wait_seconds: 120
-                shell: bash
-                command: Rscript ./src/indicators/acaps_inform_severity/__init__.R || exit 1
+            # One-off on this branch only: replaces the monitoring script
+            - name: Add text to the staged signal
+              run: Rscript ./adhoc/add_text_to_staged_signal.R
