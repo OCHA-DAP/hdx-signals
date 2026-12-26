@@ -1,4 +1,8 @@
 # Changes
+## 0.7.0.9 (18 December 2026)
+- The `lint` workflow no longer receives any secret or `HS_*` variable (#235). `{box.linters}` loads the modules it lints, and two of them needed credentials when loaded; both now only need them inside their functions.
+- `check_existing_signals()` lists the files on Azure and reads `output/signals.parquet` when it is called instead of when `src/signals/check_existing_signals.R` is loaded, and not at all when `HS_DRY_RUN` is `TRUE`. Added tests in `src/signals/__tests__/test-check_existing_signals.R`.
+- `acled_conflict` reads `ACLED_USERNAME` and `ACLED_PASSWORD` when it downloads the data instead of when `raw_conflict.R` is loaded. `ENVIRONMENT.md` and the docstring of `raw()` name these two variables instead of `ACLED_EMAIL_ADDRESS` and `ACLED_ACCESS_KEY`, which the code does not use.
 ## 0.7.0.8 (18 December 2026)
 - The `Test HDX Signals` workflow runs every test folder in the repository. The tests of `src/signals`, `src/pages` and the `seas5_anomaly` indicator existed but were not run on pull requests. It now loads the `__tests__` module of each folder instead of running its `__init__.R`, which for an indicator generates signals; `TESTING.md` describes it (#110).
 - `caption()` reads `input/indicator_mapping.parquet` and `input/locations_metadata.parquet` on the first call that needs them, cached, instead of when `src/images/plots/caption.R` is loaded, so modules that import it can be loaded and tested without Azure credentials.
