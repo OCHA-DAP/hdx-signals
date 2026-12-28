@@ -165,5 +165,8 @@ format_signals_hdx <- function(df) {
     ) |>
     dplyr$select(
       dplyr$all_of(names(signals_hdx_template))
+    ) |>
+    dplyr$mutate(
+      summary_short = gsub("</?[bi]>", "", summary_short, ignore.case = TRUE)
     )
 }
