@@ -1,4 +1,12 @@
 # Changes
+## 0.7.1.0 (28 December 2026)
+
+### Data
+- HDX short summaries omit bold and italic email tags (#406).
+
+### ipc_food_insecurity
+- Phase 5 alert emails now close the emphasis tags in the correct order (#406).
+
 ## 0.7.0.8 (18 December 2026)
 - The `Test HDX Signals` workflow runs every test folder in the repository. The tests of `src/signals`, `src/pages` and the `seas5_anomaly` indicator existed but were not run on pull requests. It now loads the `__tests__` module of each folder instead of running its `__init__.R`, which for an indicator generates signals; `TESTING.md` describes it (#110).
 - `caption()` reads `input/indicator_mapping.parquet` and `input/locations_metadata.parquet` on the first call that needs them, cached, instead of when `src/images/plots/caption.R` is loaded, so modules that import it can be loaded and tested without Azure credentials.

@@ -50,7 +50,7 @@ summary <- function(df_alerts, df_wrangled, df_raw) {
       ),
       summary_short = ifelse(
         phase_level == "5",
-        paste0("<b><i>Phase 5 alert<b></i> - ", summary_short),
+        paste0("<b><i>Phase 5 alert</i></b> - ", summary_short),
         summary_short
       ),
       summary_source = dplyr$case_when(
